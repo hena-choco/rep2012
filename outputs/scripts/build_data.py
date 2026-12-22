@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""data/*.json（7ファイル）を js/data.js (window.SIM_DATA) に埋め込む生成スクリプト。
+"""data/*.json（8ファイル）を js/data.js (window.SIM_DATA) に埋め込む生成スクリプト。
 file:// でも fetch なしで動くよう、データをJSとして同梱する。
 使い方: python3 scripts/build_data.py
 """
@@ -23,6 +23,7 @@ def main():
     support = load("partySupport2012.json")
     house = load("houseMembersPreDissolution2012.json")
     senate = load("senateMembers2012.json")
+    senate_profiles = load("senateProfiles2012.json")
 
     slim_profiles = {}
     for cid, p in profiles.items():
@@ -63,6 +64,14 @@ def main():
              "note": m.get("note")}
             for m in house
         ],
+        "senateProfiles": {
+            sid: {k: pr.get(k) for k in (
+                "name", "reading", "ageAtElection", "electionYear",
+                "partyShortAtElection", "recommendation", "constituencyText",
+                "statusAtElection", "senateWins", "career", "education",
+                "birthplace", "localExperience", "policy", "source", "note")}
+            for sid, pr in senate_profiles.items()
+        },
         "senateMembers": [
             {"id": m.get("id"), "name": m["name"], "party": m["party"],
              "partyCode": m.get("partyCode"), "group": m.get("group"),

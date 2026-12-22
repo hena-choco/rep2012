@@ -498,6 +498,47 @@
     document.getElementById("profile-body").innerHTML = html;
     document.getElementById("profile-modal").classList.remove("hidden");
   }
+  var SENATE_POLICY_Q = ["普天間移設", "小さな政府", "子ども手当廃止",
+    "高速道路無料化", "郵政民営化", "消費税引き上げ"];
+  function showSenateProfile(id) {
+    var m = data.senateMembers.filter(function (x) { return x.id === id; })[0];
+    var p = data.senateProfiles && data.senateProfiles[id];
+    if (!m) return;
+    var html = "<h3>" + esc(m.name) +
+      (p && p.reading ? "（" + esc(p.reading) + "）" : "") + "（参議院議員）</h3><dl>";
+    html += "<dt>政党 / 会派</dt><dd>" + esc(m.party || "") +
+      (m.group ? " / " + esc(m.group) : "") + "</dd>";
+    html += "<dt>選挙区・区分</dt><dd>" + esc(m.constituency || "") +
+      "（" + m.termEndYear + "年改選）</dd>";
+    html += "<dt>能力値（平均100・標準偏差15）</dt><dd>" +
+      engine.memberAbility(m, p, "senate").toFixed(0) + "</dd>";
+    if (p) {
+      html += "<dt>新・現・元 / 参院当選回数</dt><dd>" +
+        esc(p.statusAtElection || "—") + " / " +
+        (typeof p.senateWins === "number"
+          ? p.senateWins + "回（" + p.electionYear + "年当選分を含む表示）" : "—") + "</dd>";
+      if (p.ageAtElection) html += "<dt>年齢</dt><dd>" + p.ageAtElection +
+        "歳（" + p.electionYear + "年参院選時点）</dd>";
+      if (p.career) html += "<dt>略歴</dt><dd>" + esc(p.career) +
+        "（" + p.electionYear + "年参院選時点）</dd>";
+      if (p.education) html += "<dt>学歴</dt><dd>" + esc(p.education) + "</dd>";
+      if (p.birthplace) html += "<dt>出身地</dt><dd>" + esc(p.birthplace) + "</dd>";
+      if (p.localExperience && p.localExperience.length)
+        html += "<dt>地方経験</dt><dd>" + esc(p.localExperience.join("・")) + "</dd>";
+      if (p.recommendation) html += "<dt>推薦・支持</dt><dd>" + esc(p.recommendation) + "</dd>";
+      if (p.policy) {
+        html += "<dt>政策スタンス（朝日・東大調査、2010年）</dt><dd>" +
+          p.policy.map(function (a, i) {
+            return SENATE_POLICY_Q[i] + ": " + esc(a || "—");
+          }).join("<br>") + "</dd>";
+      }
+      if (p.source) html += "<dt>出典</dt><dd>" + esc(p.source) + "</dd>";
+      if (p.note) html += "<dt>注記</dt><dd>" + esc(p.note) + "</dd>";
+    }
+    html += "</dl>";
+    document.getElementById("profile-body").innerHTML = html;
+    document.getElementById("profile-modal").classList.remove("hidden");
+  }
   document.getElementById("profile-close").addEventListener("click", function () {
     document.getElementById("profile-modal").classList.add("hidden");
   });
@@ -756,13 +797,10 @@
     var members = isSenate ? data.senateMembers : data.houseMembers;
     var q = document.getElementById("member-search").value.trim();
     var gf = memberGroupFilter.value, pf = memberPartyFilter.value;
-    var profileByName = {};
-    Object.values(data.profiles).forEach(function (pr) {
-      if (!profileByName[pr.name]) profileByName[pr.name] = pr;
-    });
     members.forEach(function (m) {
       m._ability = engine.memberAbility(m,
-        isSenate ? profileByName[m.name] : data.profiles[m.candidateId2012],
+        isSenate ? (data.senateProfiles && data.senateProfiles[m.id])
+                 : data.profiles[m.candidateId2012],
         isSenate ? "senate" : "house");
     });
     var rows = members.filter(function (m) {
@@ -784,9 +822,11 @@
     rows.forEach(function (m) {
       var groupId = MEMBER_PARTY_GROUP[m.party];
       html += "<tr><td>" +
-        (m.candidateId2012
-          ? '<button class="cand-name" data-profile="' + m.candidateId2012 + '">' + esc(m.name) + "</button>"
-          : "<strong>" + esc(m.name) + "</strong>") +
+        (isSenate
+          ? '<button class="cand-name" data-senate-profile="' + m.id + '">' + esc(m.name) + "</button>"
+          : m.candidateId2012
+            ? '<button class="cand-name" data-profile="' + m.candidateId2012 + '">' + esc(m.name) + "</button>"
+            : "<strong>" + esc(m.name) + "</strong>") +
         "</td><td>" + (groupId ? partyTag(groupId) + " " : "") + esc(m.party || "") +
         "</td><td>" + esc((isSenate ? m.group : m.caucus) || "") +
         "</td><td>" + esc(m.constituency || m.proportionalBlock || "") +
@@ -799,6 +839,9 @@
     var wrap = document.getElementById("member-list");
     wrap.innerHTML = html;
     bindCandidateButtons(wrap);
+    wrap.querySelectorAll("[data-senate-profile]").forEach(function (b) {
+      b.addEventListener("click", function () { showSenateProfile(b.dataset.senateProfile); });
+    });
     document.getElementById("member-note").textContent =
       (isSenate ? "参議院" : "衆議院（解散前）") + " 表示 " + rows.length + " / " + members.length + "人";
   }
@@ -1062,10 +1105,6 @@
   // 閣僚候補プール: 解散前衆院479人・参院242人・民間人（森本敏）
   var HIST_BY_NAME = {};
   engine.HISTORICAL_CABINET.forEach(function (e) { HIST_BY_NAME[e.name] = e; });
-  var profileByNameAll = {};
-  Object.values(data.profiles).forEach(function (pr) {
-    if (!profileByNameAll[pr.name]) profileByNameAll[pr.name] = pr;
-  });
   var memberPool = []; // {name, house, partyName, caucus, constituency, group, ability, ...}
   data.houseMembers.forEach(function (m) {
     memberPool.push({
@@ -1082,9 +1121,9 @@
       name: m.name, house: "参", partyName: m.party, caucus: m.group || "",
       constituency: m.constituency || "",
       group: MEMBER_PARTY_GROUP[m.party] || "ind",
-      houseWins: 1, career: "参議院議員", houseType: "senate",
-      termEndYear: m.termEndYear,
-      ability: engine.memberAbility(m, profileByNameAll[m.name], "senate"),
+      senateId: m.id, houseType: "senate",
+      ability: engine.memberAbility(m,
+        data.senateProfiles && data.senateProfiles[m.id], "senate"),
       label: m.name + "（参・" + m.party + (m.constituency ? "・" + m.constituency : "") + "）"
     });
   });
@@ -1107,6 +1146,8 @@
     var entry = { post: post, name: name, group: pool.group };
     var src = hist || pool;
     if (src.candidateId) entry.candidateId = src.candidateId;
+    if (src.senateId) entry.senateId = src.senateId;
+    if (pool.senateId) entry.senateId = pool.senateId;
     if (typeof src.houseWins === "number") entry.houseWins = src.houseWins;
     if (src.career) entry.career = src.career;
     if (src.house) entry.house = src.house;
@@ -1222,7 +1263,7 @@
 
   function renderPreCabinet() {
     var lineup = state.cabinetLineup;
-    var info = engine.cabinetFactors(lineup, data.profiles);
+    var info = engine.cabinetFactors(lineup, data.profiles, data.senateProfiles);
     var isHistorical = JSON.stringify(lineup.map(function (e) { return e.post + "|" + e.name; })) ===
       JSON.stringify(engine.HISTORICAL_CABINET.map(function (e) { return e.post + "|" + e.name; }));
     var effectHtml = "<h3>内閣布陣の選挙への影響</h3><p>" +
@@ -1237,7 +1278,7 @@
         if (!members.length && Math.abs(info.factors[g.id] - 1) < 0.0005) return;
         var avg = members.length
           ? members.reduce(function (a, e) {
-              return a + engine.ministerAbility(e, data.profiles);
+              return a + engine.ministerAbility(e, data.profiles, data.senateProfiles);
             }, 0) / members.length
           : null;
         effectHtml += "<tr><td>" + partyTag(g.id) + "</td><td class='num'>" + members.length +
@@ -1259,7 +1300,7 @@
         '<button data-pick-lineup="' + i + '">選択</button></td><td>' +
         (row.name ? partyTag(row.group) : "—") +
         "</td><td class='num'>" +
-        (row.name ? engine.ministerAbility(row, data.profiles).toFixed(0) : "—") +
+        (row.name ? engine.ministerAbility(row, data.profiles, data.senateProfiles).toFixed(0) : "—") +
         '</td><td><button data-remove-lineup-post="' + i + '">ポスト削除</button></td></tr>';
     });
     html += "</table>" +
@@ -1508,7 +1549,9 @@
         pool.push({ name: m.name, house: "参", partyName: m.party,
           caucus: m.group || "", constituency: m.constituency || "",
           group: gid,
-          ability: engine.memberAbility(m, profileByNameAll[m.name], "senate") });
+          senateId: m.id,
+          ability: engine.memberAbility(m,
+            data.senateProfiles && data.senateProfiles[m.id], "senate") });
       }
     });
     var poolNames = {};

@@ -34,11 +34,11 @@ check("日本維新の会の表示名",
 // 史実内閣がデフォルトで、補正は全政党ちょうど1.0
 check("史実内閣は19ポスト", engine.HISTORICAL_CABINET.length === 19,
   `(${engine.HISTORICAL_CABINET.length})`);
-const hist = engine.cabinetFactors(engine.HISTORICAL_CABINET, data.profiles);
+const hist = engine.cabinetFactors(engine.HISTORICAL_CABINET, data.profiles, data.senateProfiles);
 check("史実内閣の補正係数は全政党1.0",
   Object.values(hist.factors).every((f) => Math.abs(f - 1) < 1e-9),
   JSON.stringify(hist.factors));
-const ministerFactors = engine.ministerDistrictFactors(engine.HISTORICAL_CABINET, data.profiles);
+const ministerFactors = engine.ministerDistrictFactors(engine.HISTORICAL_CABINET, data.profiles, data.senateProfiles);
 check("史実閣僚の選挙区補正は1.0",
   Object.values(ministerFactors).every((f) => Math.abs(f - 1) < 1e-9));
 
@@ -127,16 +127,20 @@ check("決選投票で勝者を指名した政党が組閣の母体",
   JSON.stringify(pm3.nominatingParties));
 
 // 能力値分布: 解散前衆参721人で平均約100・標準偏差約15
-const profileByName = {};
-for (const pr of Object.values(data.profiles)) {
-  if (!profileByName[pr.name]) profileByName[pr.name] = pr;
-}
 const abilities = [
   ...data.houseMembers.map((m) =>
     engine.memberAbility(m, data.profiles[m.candidateId2012], "house")),
   ...data.senateMembers.map((m) =>
-    engine.memberAbility(m, profileByName[m.name], "senate")),
+    engine.memberAbility(m, data.senateProfiles[m.id], "senate")),
 ];
+// 参院プロフィールの充足率
+const senateProfiles = Object.values(data.senateProfiles || {});
+check("参院プロフィール242人分（略歴・読み全員、学歴241人、当選回数239人）",
+  senateProfiles.length === 242 &&
+  senateProfiles.every((p) => p.career && p.reading) &&
+  senateProfiles.filter((p) => p.education).length === 241 &&
+  senateProfiles.filter((p) => typeof p.senateWins === "number").length === 239,
+  `(n=${senateProfiles.length})`);
 const mean = abilities.reduce((a, b) => a + b, 0) / abilities.length;
 const sd = Math.sqrt(abilities.reduce((a, b) => a + (b - mean) ** 2, 0) / abilities.length);
 check("能力値分布: 721人・平均約100・標準偏差約15",
