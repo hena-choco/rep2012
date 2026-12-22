@@ -1,1 +1,200 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>衆議院議員選挙シミュレーター2012</title><link rel="stylesheet" href="style.css"></head><body><header><span>国政選挙シミュレーション</span><h1>衆議院議員選挙シミュレーター2012</h1><p>第46回衆議院議員総選挙 · 2012年12月16日</p></header><main><section class="panel"><div class="bar"><div><h2>シミュレーション設定</h2><p>基準設定では公式データの結果を再現します。変化量を調整して仮定を試せます。</p></div><button id="reset">初期設定に戻す</button></div><label>操作政党 <select id="player"></select></label><h3>政党支持の変化</h3><div id="sliders" class="sliders"></div><div class="actions"><button class="primary" id="run">開票シミュレーション</button><button id="export">設定を書き出す</button><label class="file">設定を読み込む<input type="file" id="import" accept="application/json"></label></div></section><section class="panel"><div class="bar"><div><h2>開票結果</h2><p id="status">集計済みの史実結果</p></div><div id="clock">20:00</div></div><div class="progress"><i id="progress"></i></div><div id="headline" class="headline"></div><div id="seats" class="seats"></div><div class="bar"><h3>比例代表 · ブロック別議席</h3><button id="advance">速報を進める</button></div><div id="blocks" class="blockgrid"></div></section><section class="panel"><h2>候補者・比例名簿の編集</h2><p>政党を問わず、出馬・不出馬、選挙区移動、新規擁立、比例名簿を編集できます。</p><div class="tabs"><button data-tab="smd" class="active">小選挙区候補</button><button data-tab="pr">比例名簿</button><button data-tab="members">議員データ参照</button></div><div id="editor" class="editor"></div></section><section class="panel"><h2>首相指名・内閣</h2><div id="cabinet"></div></section><section class="panel"><h2>選挙区結果</h2><div class="filters"><input id="search" placeholder="候補者・選挙区を検索"><select id="pref"><option value="">全都道府県</option></select></div><div class="tablewrap"><table><thead><tr><th>選挙区</th><th>当選者</th><th>政党</th><th>得票率</th><th>当落</th></tr></thead><tbody id="districts"></tbody></table></div></section><section class="panel"><h2>解散前の議員データ</h2><div class="filters"><input id="profileSearch" placeholder="候補者名を検索"><span id="profileCount"></span></div><div id="profiles" class="profilegrid"></div></section><footer>出典: 総務省「第46回衆議院議員総選挙結果調」、入力された候補者データ。</footer></main><script src="engine.js"></script><script src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>衆議院議員選挙シミュレーター2012</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>衆議院議員選挙シミュレーター2012</h1>
+  <p class="subtitle">第46回衆議院議員総選挙（2012年12月16日）シミュレーター</p>
+  <nav id="tabs">
+    <button data-screen="title" class="active">政党選択</button>
+    <button data-screen="support">支持率</button>
+    <button data-screen="candidates">候補者調整</button>
+    <button data-screen="prlists">比例名簿</button>
+    <button data-screen="members">議員データ</button>
+    <button data-screen="counting">開票速報</button>
+    <button data-screen="results">開票結果</button>
+    <button data-screen="cabinet">連立・組閣</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 政党選択 -->
+  <section id="screen-title" class="screen active">
+    <p>操作する政党を選んでください。何も変更しなければ、史実どおりの結果（自民294・民主57・維新54・公明31…）になります。
+       支持率スライダーや候補者調整で、理想の選挙状況を作って開票できます。</p>
+    <div id="party-grid"></div>
+    <p id="selected-party-note"></p>
+    <h3>設定の保存・共有</h3>
+    <p>支持率・候補者調整・比例名簿編集・連立・組閣の設定はブラウザに自動保存されます。
+       JSONファイルとして書き出して共有したり、読み込んで再現したりもできます。</p>
+    <div class="toolbar">
+      <button id="export-settings">設定を書き出す（JSON）</button>
+      <label class="file-label">設定を読み込む <input id="import-settings" type="file" accept="application/json"></label>
+      <button id="reset-all">すべての設定をリセット</button>
+      <span id="settings-note"></span>
+    </div>
+  </section>
+
+  <!-- 支持率スライダー -->
+  <section id="screen-support" class="screen">
+    <h2>政党支持率</h2>
+    <p>初期値は当時の政党支持率（NHK、2012年12月上旬報道。支持なし36.0%）です。
+       基準点は史実の比例得票率に校正済みで、スライダーは基準支持率からの変化率として得票率に掛かります。
+       NHK調査に数値がない政党は、史実比例得票率を基準値として表示しています。</p>
+    <div id="sliders"></div>
+    <button id="reset-support">支持率を初期値に戻す</button>
+  </section>
+
+  <!-- 候補者調整 -->
+  <section id="screen-candidates" class="screen">
+    <h2>候補者調整</h2>
+    <p>候補者の撤退／復帰と、他選挙区候補者との入れ替えができます。
+       得票は「選挙区の政党基礎票 × 候補者補正（現職・当選回数・地方経験・推薦・閣僚経験）× 支持率変化率」で計算します。
+       候補者名をクリックするとプロフィールが表示されます。</p>
+    <div class="toolbar">
+      <input id="district-search" type="search" placeholder="選挙区・候補者名で検索">
+      <select id="pref-filter"><option value="">全都道府県</option></select>
+      <select id="cand-party-filter"><option value="">全政党</option></select>
+      <button id="reset-candidates">候補者調整をリセット</button>
+      <span id="adjust-note"></span>
+    </div>
+    <div id="swap-banner" class="hidden"></div>
+    <details id="new-candidate-box">
+      <summary>新規擁立（候補不在区を含む全選挙区・全政党）</summary>
+      <div class="toolbar">
+        <input id="new-cand-name" type="text" placeholder="候補者名">
+        <select id="new-cand-party"></select>
+        <select id="new-cand-district"></select>
+        <select id="new-cand-status"><option>新</option><option>前</option><option>元</option></select>
+        <label><input id="new-cand-dual" type="checkbox"> 比例重複</label>
+        <label><input id="new-cand-pronly" type="checkbox"> 比例単独</label>
+        <label>名簿順位 <input id="new-cand-rank" type="number" min="1" value="1" style="width:4em"></label>
+        <button id="add-candidate">擁立する</button>
+      </div>
+      <p class="meta">得票は「選挙区の政党基礎票（候補不在の政党は比例ブロック得票率で推計）× 候補者補正 × 支持率変化率」で計算します。</p>
+    </details>
+    <div id="district-list"></div>
+  </section>
+
+  <!-- 比例名簿編集 -->
+  <section id="screen-prlists" class="screen">
+    <h2>比例名簿編集</h2>
+    <p>操作政党にかかわらず、全ブロック・全政党の比例名簿を編集できます。
+       スイッチで名簿の有効／無効を切り替え、↑↓ボタンや順位入力で名簿順位を変更できます。
+       同順位の重複候補は惜敗率順に繰り上がります。名簿を無効化しても小選挙区への出馬はそのままです
+       （小選挙区の出馬／不出馬は「候補者調整」で切り替えます）。</p>
+    <div class="toolbar">
+      <select id="pr-block-filter"></select>
+      <select id="pr-party-filter"></select>
+      <input id="pr-search" type="search" placeholder="候補者名で検索">
+      <button id="reset-pr">比例名簿編集をリセット</button>
+      <span id="pr-note"></span>
+    </div>
+    <div id="pr-list"></div>
+  </section>
+
+  <!-- 議員データ参照 -->
+  <section id="screen-members" class="screen">
+    <h2>議員データ（参照）</h2>
+    <p>解散直前の衆議院議員479人と、2012年12月時点の参議院議員242人です。
+       内閣編成・組閣の閣僚候補プールとしても使われます。</p>
+    <div class="toolbar">
+      <select id="member-house">
+        <option value="house">衆議院（解散前・479人）</option>
+        <option value="senate">参議院（242人）</option>
+      </select>
+      <input id="member-search" type="search" placeholder="氏名・選挙区で検索">
+      <select id="member-group-filter"><option value="">全会派</option></select>
+      <select id="member-party-filter"><option value="">全政党</option></select>
+      <span id="member-note"></span>
+    </div>
+    <div id="member-list"></div>
+  </section>
+
+  <!-- 開票速報 -->
+  <section id="screen-counting" class="screen">
+    <h2>開票速報</h2>
+    <p>20:00の投票締め切りから開票が進み、選挙区ごとに当選確実が出ます。
+       大差の選挙区は早く、接戦区は深夜までもつれます。最終結果は開票結果画面と一致します。</p>
+    <div class="counting-controls">
+      <button id="counting-start">開票開始</button>
+      <button id="counting-pause" disabled>一時停止</button>
+      <label>速度
+        <select id="counting-speed">
+          <option value="2">ゆっくり</option>
+          <option value="10" selected>標準</option>
+          <option value="30">速い</option>
+          <option value="90">超速</option>
+        </select>
+      </label>
+      <button id="counting-skip">30分進める</button>
+      <button id="counting-finish">最後まで一気に</button>
+      <button id="counting-reset">最初から</button>
+      <span id="counting-clock">20:00</span>
+      <span id="counting-progress"></span>
+    </div>
+    <div id="ticker"><span id="ticker-label">速報</span><span id="ticker-text">開票開始を押してください</span></div>
+    <div class="counting-layout">
+      <div class="counting-main">
+        <h3>選挙区マップ（都道府県タイル内の小セル＝小選挙区）</h3>
+        <div id="counting-map"></div>
+        <div id="counting-legend"></div>
+      </div>
+      <div class="counting-side">
+        <h3>議席ボード</h3>
+        <div id="counting-board"></div>
+        <h3>直近の当選確実</h3>
+        <ul id="counting-recent"></ul>
+        <h3>速報ログ</h3>
+        <ul id="ticker-log"></ul>
+        <button id="counting-to-results" class="hidden">最終結果を見る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 開票結果 -->
+  <section id="screen-results" class="screen">
+    <h2>開票結果</h2>
+    <button id="run-election">開票シミュレーション実行</button>
+    <div id="seat-board"></div>
+    <h3>比例ブロック別結果</h3>
+    <div id="block-results"></div>
+    <h3>選挙区別結果</h3>
+    <div class="toolbar">
+      <input id="result-search" type="search" placeholder="選挙区・当選者名で検索">
+    </div>
+    <div id="district-results"></div>
+  </section>
+
+  <!-- 内閣編成・連立・首相指名・組閣 -->
+  <section id="screen-cabinet" class="screen">
+    <h2>連立協議・首相指名・組閣</h2>
+    <p>解散前の内閣編成（どの政党でも自由に編成可能）と、開票後の連立協議・首相指名・組閣です。
+       連立のデフォルトは民主党＋国民新党。首相指名は各党が自党候補へ投票し、連立は最大政党の候補に
+       集約する前提で衆参両院の票数を計算します。閣僚は連立内の衆参議員から選べ、
+       内閣府特命担当大臣は自由に創設できます。</p>
+    <div id="pre-cabinet"></div>
+    <div id="coalition"></div>
+    <div id="pm-vote"></div>
+    <div id="cabinet-posts"></div>
+  </section>
+</main>
+
+<div id="profile-modal" class="hidden">
+  <div id="profile-card">
+    <button id="profile-close">×</button>
+    <div id="profile-body"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/counting.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
