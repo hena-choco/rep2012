@@ -72,7 +72,9 @@
   var SETTINGS_KEY = "rep2012-settings-v2";
   function collectSettings() {
     return {
-      version: 2, support: state.support,
+      // version 3: 大臣ポストは1ポスト1行で、同一人物の複数行は兼任。
+      // version 2以前の結合ポスト表記は読み込み時に分割して移行する。
+      version: 3, support: state.support,
       withdrawn: state.withdrawn, placement: state.placement,
       partyOverrides: state.partyOverrides, extraCandidates: state.extraCandidates,
       prDisabled: state.prDisabled, prRanks: state.prRanks, prOrder: state.prOrder,
@@ -98,11 +100,18 @@
     // 扱うエンジンの移行ロジックで従来の挙動を再現する。
     state.prRanks = c.prRanks || {};
     state.prOrder = c.prOrder || {};
+    // 旧形式設定（version 2以前）は結合ポスト表記のため、読み込み時に
+    // 1ポスト1行の兼任形式へ分割する。version 3以降はそのまま保持する
+    // （兼任状態もそのまま往復する）。
+    var expandPosts = !(typeof c.version === "number" && c.version >= 3);
+    function maybeExpand(lineup) {
+      return expandPosts ? engine.expandCabinetPosts(lineup) : cloneLineup(lineup);
+    }
     // 旧形式（preCabinet: [{post, member:"氏名（衆・政党）"}]）からの移行
     if (Array.isArray(c.cabinetLineup) && c.cabinetLineup.length) {
-      state.cabinetLineup = cloneLineup(c.cabinetLineup);
+      state.cabinetLineup = maybeExpand(c.cabinetLineup);
     } else if (Array.isArray(c.preCabinet) && c.preCabinet.length) {
-      state.cabinetLineup = c.preCabinet.map(function (row) {
+      state.cabinetLineup = engine.expandCabinetPosts(c.preCabinet).map(function (row) {
         var name = String(row.member || "").replace(/（.*$/, "");
         return memberEntry(row.post, name) || { post: row.post, name: name, group: "ind" };
       }).filter(function (e) { return e.name; });
@@ -112,7 +121,8 @@
     }
     state.pmVotes = c.pmVotes || {};
     state.pmRunoffVotes = c.pmRunoffVotes || {};
-    state.formationCabinet = c.formationCabinet || c.cabinet || null;
+    var formation = c.formationCabinet || c.cabinet || null;
+    state.formationCabinet = Array.isArray(formation) ? maybeExpand(formation) : formation;
     state.swapSource = null; state.moveSource = null; state.result = null;
     rebuildCandHome();
     renderSliders(); renderCandidates(); renderPrLists(); renderPreCabinet();
@@ -1235,9 +1245,38 @@
     return entry;
   }
 
+  // ---- 兼任表示ヘルパー ----
+  // rows: [{post, name}] または [{post, member}]。氏名 -> 担当ポスト一覧
+  function postCountsByName(rows, nameKey) {
+    var counts = {};
+    (rows || []).forEach(function (row) {
+      var name = row && row[nameKey];
+      if (name) counts[name] = (counts[name] || 0) + 1;
+    });
+    return counts;
+  }
+  // 現在編集中の行（excludeIndex）を除いた、氏名 -> 他ポスト一覧。
+  // ピッカーで「既に他ポストを兼任中」と分かるようにするために使う。
+  function otherPostsByName(rows, nameKey, excludeIndex) {
+    var map = {};
+    (rows || []).forEach(function (row, i) {
+      if (i === excludeIndex) return;
+      var name = row && row[nameKey];
+      if (!name) return;
+      (map[name] = map[name] || []).push(row.post);
+    });
+    return map;
+  }
+  function concurrentBadge(count) {
+    return count > 1
+      ? ' <span class="concurrent-badge">兼任 ' + count + "ポスト</span>" : "";
+  }
+
   // ---- 議員ピッカー（ポップアップ式選択）----
   // pool の各要素: {name, house:"衆"|"参"|"民間", partyName, caucus,
   //   constituency, group, ability, candidateId?}
+  // opts.assignments: {氏名: [他ポスト,...]} があれば兼任中バッジを表示する。
+  // 既に他ポストに入っている人物もそのまま選択できる（兼任可能）。
   var pickerState = null;
   function openPicker(opts) {
     pickerState = opts;
@@ -1297,7 +1336,14 @@
     var html = "<table><tr><th>衆/参</th><th>名前</th><th>政党</th><th>会派</th>" +
       "<th>選挙区</th><th class='num'>能力値</th><th></th></tr>";
     shown.forEach(function (m) {
-      html += "<tr><td>" + esc(m.house) + "</td><td><strong>" + esc(m.name) + "</strong></td>" +
+      var others = (pickerState.assignments || {})[m.name] || [];
+      var concurrent = others.length
+        ? ' <span class="concurrent-badge" title="兼任中: ' + esc(others.join("・")) +
+          '">兼任中（他' + others.length + "ポスト）</span>" +
+          '<br><span class="meta">' + esc(others.join("・")) + "</span>"
+        : "";
+      html += "<tr><td>" + esc(m.house) + "</td><td><strong>" + esc(m.name) + "</strong>" +
+        concurrent + "</td>" +
         "<td>" + partyTag(m.group) + " " + esc(m.partyName || "") + "</td>" +
         "<td>" + esc(m.caucus || "") + "</td><td>" + esc(m.constituency || "") + "</td>" +
         "<td class='num'><strong>" + m.ability.toFixed(0) + "</strong></td>" +
@@ -1351,7 +1397,9 @@
       effectHtml += "<table><tr><th>政党</th><th class='num'>閣僚数</th>" +
         "<th class='num'>平均能力値</th><th class='num'>基準能力値</th><th class='num'>補正係数</th></tr>";
       GROUPS.forEach(function (g) {
-        var members = lineup.filter(function (e) { return e.group === g.id && e.name; });
+        // 兼任者は1人として数える（閣僚数・平均能力値とも人数ベース）
+        var members = engine.uniqueMinisters(lineup)
+          .filter(function (e) { return e.group === g.id && e.name; });
         if (!members.length && Math.abs(info.factors[g.id] - 1) < 0.0005) return;
         var avg = members.length
           ? members.reduce(function (a, e) {
@@ -1367,13 +1415,16 @@
     }
     document.getElementById("cabinet-effect").innerHTML = effectHtml;
 
+    var lineupCounts = postCountsByName(lineup, "name");
     var html = '<div class="toolbar"><button id="reset-lineup">史実の野田第3次改造内閣に戻す</button>' +
-      '<span class="meta">「選択」ボタンで議員ピッカー（衆/参・政党・会派・選挙区・能力値で絞り込み）から大臣を選ぶと布陣が変わり、選挙結果に反映されます。' +
+      '<span class="meta">ポストは1行ごとに分かれており、同一人物を複数ポストに任命して兼任させることができます（補正計算では兼任者は1人として数えます）。' +
+      "「選択」ボタンで議員ピッカー（衆/参・政党・会派・選挙区・能力値で絞り込み）から大臣を選ぶと布陣が変わり、選挙結果に反映されます。" +
       "特命担当大臣は自由に創設できます。</span></div>" +
       "<table><tr><th>ポスト</th><th>大臣</th><th>政党</th><th class='num'>能力値</th><th></th></tr>";
     lineup.forEach(function (row, i) {
       html += "<tr><td>" + esc(row.post) + "</td><td>" +
-        (row.name ? "<strong>" + esc(row.name) + "</strong> " : "（空席） ") +
+        (row.name ? "<strong>" + esc(row.name) + "</strong>" +
+          concurrentBadge(lineupCounts[row.name]) + " " : "（空席） ") +
         '<button data-pick-lineup="' + i + '">選択</button></td><td>' +
         (row.name ? partyTag(row.group) : "—") +
         "</td><td class='num'>" +
@@ -1392,6 +1443,7 @@
         openPicker({
           title: state.cabinetLineup[i].post + " を選択",
           pool: memberPool,
+          assignments: otherPostsByName(state.cabinetLineup, "name", i),
           onSelect: function (chosen) {
             if (!chosen) {
               state.cabinetLineup[i] = { post: state.cabinetLineup[i].post, name: "", group: "ind" };
@@ -1645,14 +1697,17 @@
       if (i === 0 && pm.winner && poolNames[pm.winner]) row.member = pm.winner;
     });
 
+    var formationCounts = postCountsByName(state.formationCabinet, "member");
     var html = "<h3>組閣</h3><p>勝者「" + esc(pm.winner || "—") + "」を指名した政党（" +
       (pm.nominatingParties.map(function (gid) { return groupById[gid].name; }).join("・") || "—") +
       "）の当選衆議院議員と参議院議員 " + pool.length + "人から閣僚を選べます。" +
-      "ポストは野田第3次改造内閣がデフォルトで、内閣府特命担当大臣は自由に創設できます。</p>" +
+      "ポストは野田第3次改造内閣（28ポスト）がデフォルトで、同一人物を複数ポストに任命して兼任させることができます。" +
+      "内閣府特命担当大臣は自由に創設できます。</p>" +
       "<table><tr><th>ポスト</th><th>大臣</th><th></th></tr>";
     state.formationCabinet.forEach(function (row, i) {
       html += "<tr><td>" + esc(row.post) + "</td><td>" +
-        (row.member ? "<strong>" + esc(row.member) + "</strong> " : "（空席） ") +
+        (row.member ? "<strong>" + esc(row.member) + "</strong>" +
+          concurrentBadge(formationCounts[row.member]) + " " : "（空席） ") +
         '<button data-pick-formation="' + i + '">選択</button></td>' +
         '<td><button data-remove-formation-post="' + i + '">ポスト削除</button></td></tr>';
     });
@@ -1668,6 +1723,7 @@
         openPicker({
           title: state.formationCabinet[i].post + " を選択",
           pool: pool,
+          assignments: otherPostsByName(state.formationCabinet, "member", i),
           onSelect: function (chosen) {
             state.formationCabinet[i].member = chosen ? chosen.name : "";
             renderPm(); saveSettings();

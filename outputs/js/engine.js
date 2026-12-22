@@ -30,9 +30,12 @@
  *   候補者にも同じ尺度を適用する（新人候補は平均より低くなる）。
  *
  * 解散前の内閣布陣の補正（cabinetFactors / 閣僚本人の選挙区補正）:
+ *   大臣ポストは兼任可能で、史実内閣は28ポストを19人が兼任する形で表す。
+ *   補正計算では兼任者をポスト数ではなく1人として数える（平均能力値・
+ *   政党別閣僚数とも「人」ベース）。
  *   政党への補正 = 1 + 0.0035 × (自党閣僚の平均能力値 − 基準能力値)
- *     × √(自党閣僚数 ÷ 史実閣僚総数19)。閣僚を総入れ替えしても補正は概ね
- *     ±20% の範囲に収まる。
+ *     × √(自党閣僚数（人数）÷ 史実閣僚総数19人)。閣僚を総入れ替えしても
+ *     補正は概ね ±20% の範囲に収まる。
  *   基準能力値は、史実内閣に閣僚がいた政党はその政党の史実閣僚の平均能力値、
  *   いなかった政党は史実内閣全体の平均能力値。
  *   閣僚本人の選挙区補正 = (1 + 0.0008×(能力値−50)) を、史実閣僚については
@@ -83,10 +86,15 @@
   // 法務大臣は田中慶秋が10月23日に辞任し、滝実が10月24日に就任したため滝実とする。
   // 森本敏（防衛大臣）は民間人。参議院議員の閣僚は senateId で
   // 参院プロフィール（data/senateProfiles2012.json）を参照する。
+  // 兼務ポストは1ポスト1行に分割し、同一人物が複数行に現れる形（兼任）で表す。
+  // 全28ポスト・19人。兼任者は岡田克也（2）・樽床伸二（2）・小平忠正（2）・
+  // 中塚一宏（4）・前原誠司（3）・下地幹郎（2）。
   var HISTORICAL_CABINET = [
     { post: "内閣総理大臣", name: "野田佳彦", group: "dpj", candidateId: "chiba-4-1" },
-    { post: "副総理・内閣府特命担当大臣（行政刷新）", name: "岡田克也", group: "dpj", candidateId: "mie-3-1" },
-    { post: "総務大臣・内閣府特命担当大臣（沖縄及び北方対策）", name: "樽床伸二", group: "dpj", candidateId: "osaka-12-3" },
+    { post: "副総理", name: "岡田克也", group: "dpj", candidateId: "mie-3-1" },
+    { post: "内閣府特命担当大臣（行政刷新）", name: "岡田克也", group: "dpj", candidateId: "mie-3-1" },
+    { post: "総務大臣", name: "樽床伸二", group: "dpj", candidateId: "osaka-12-3" },
+    { post: "内閣府特命担当大臣（沖縄及び北方対策）", name: "樽床伸二", group: "dpj", candidateId: "osaka-12-3" },
     { post: "法務大臣", name: "滝実", group: "dpj", status: "元", houseWins: 6, career: "法務大臣〈元〉衆院議員" },
     { post: "外務大臣", name: "玄葉光一郎", group: "dpj", candidateId: "fukushima-3-1" },
     { post: "財務大臣", name: "城島光力", group: "dpj", candidateId: "kanagawa-10-2" },
@@ -99,11 +107,95 @@
     { post: "防衛大臣", name: "森本敏", group: "ind", status: "新", houseWins: 0, career: "防衛大臣（民間人）・防衛大学校教授" },
     { post: "内閣官房長官", name: "藤村修", group: "dpj", candidateId: "osaka-7-3" },
     { post: "復興大臣", name: "平野達男", group: "dpj", house: "senate", senateId: "senate-013" },
-    { post: "国家公安委員会委員長・内閣府特命担当大臣（消費者）", name: "小平忠正", group: "dpj", candidateId: "hokkaido-10-2" },
-    { post: "内閣府特命担当大臣（金融・新しい公共・少子化対策・男女共同参画）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
-    { post: "内閣府特命担当大臣（経済財政政策・科学技術政策）・国家戦略担当大臣", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
-    { post: "内閣府特命担当大臣（防災）・郵政民営化担当大臣", name: "下地幹郎", group: "pnp", candidateId: "okinawa-1-2" }
+    { post: "国家公安委員会委員長", name: "小平忠正", group: "dpj", candidateId: "hokkaido-10-2" },
+    { post: "内閣府特命担当大臣（消費者）", name: "小平忠正", group: "dpj", candidateId: "hokkaido-10-2" },
+    { post: "内閣府特命担当大臣（金融）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
+    { post: "内閣府特命担当大臣（新しい公共）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
+    { post: "内閣府特命担当大臣（少子化対策）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
+    { post: "内閣府特命担当大臣（男女共同参画）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
+    { post: "内閣府特命担当大臣（経済財政政策）", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
+    { post: "内閣府特命担当大臣（科学技術政策）", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
+    { post: "国家戦略担当大臣", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
+    { post: "内閣府特命担当大臣（防災）", name: "下地幹郎", group: "pnp", candidateId: "okinawa-1-2" },
+    { post: "郵政民営化担当大臣", name: "下地幹郎", group: "pnp", candidateId: "okinawa-1-2" }
   ];
+
+  // 閣僚エントリの人物キー。衆参721人の氏名に重複はないため氏名を主キーとし、
+  // 氏名がない場合は候補者ID・参院IDで識別する。空席は null。
+  function ministerKey(entry) {
+    if (!entry) return null;
+    var name = entry.name || entry.member;
+    if (name) return "name:" + name;
+    if (entry.candidateId) return "candidate:" + entry.candidateId;
+    if (entry.senateId) return "senate:" + entry.senateId;
+    return null;
+  }
+
+  // 兼任者を1人として数えるための一意化（最初に現れたエントリを残す）。
+  function uniqueMinisters(lineup) {
+    var seen = {}, out = [];
+    (lineup || []).forEach(function (e) {
+      var key = ministerKey(e);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(e);
+    });
+    return out;
+  }
+
+  var HISTORICAL_MINISTER_COUNT = uniqueMinisters(HISTORICAL_CABINET).length; // 19人
+
+  // 結合表記のポスト名を個別ポストへ分割する（旧形式設定の移行用）。
+  // 例: 「副総理・内閣府特命担当大臣（行政刷新）」
+  //       → ["副総理", "内閣府特命担当大臣（行政刷新）"]
+  //     「内閣府特命担当大臣（金融・新しい公共・少子化対策・男女共同参画）」
+  //       → 特命担当大臣4ポスト
+  //     「総務大臣・内閣府特命担当大臣（沖縄及び北方対策）国家公安委員会委員長・…」
+  //       のように区切りが欠けた結合表記にも対応する。
+  function splitCabinetPost(post) {
+    if (!post) return [post];
+    var s = String(post).trim().replace(/）(?=[^\s・）])/g, "）・");
+    var parts = [], depth = 0, cur = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch === "（") depth++;
+      else if (ch === "）") depth = Math.max(0, depth - 1);
+      if (ch === "・" && depth === 0) { parts.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    if (cur) parts.push(cur);
+    var out = [];
+    parts.forEach(function (part) {
+      part = part.trim();
+      if (!part) return;
+      var m = part.match(/^内閣府特命担当大臣（(.+)）$/);
+      if (m && m[1].indexOf("・") >= 0) {
+        m[1].split("・").forEach(function (inner) {
+          inner = inner.trim();
+          if (inner) out.push("内閣府特命担当大臣（" + inner + "）");
+        });
+      } else {
+        out.push(part);
+      }
+    });
+    return out.length ? out : [post];
+  }
+
+  // 結合ポストを含む布陣（旧形式設定）を、兼任の形（1ポスト1行）へ展開する。
+  // {post, name, ...} 形式と {post, member} 形式の両方に対応し、担当者は保持する。
+  function expandCabinetPosts(lineup) {
+    var out = [];
+    (lineup || []).forEach(function (e) {
+      if (!e) return;
+      splitCabinetPost(e.post).forEach(function (post) {
+        var copy = {};
+        Object.keys(e).forEach(function (k) { copy[k] = e[k]; });
+        copy.post = post;
+        out.push(copy);
+      });
+    });
+    return out;
+  }
 
   // ---- 能力値（平均100・標準偏差15のIQ類似尺度）----
   var ABILITY_CALIBRATION = { meanRaw: 21.91886269070735, sdRaw: 6.844221011812715 };
@@ -193,14 +285,16 @@
   }
 
   // 内閣布陣から政党別補正係数を算出する。史実内閣では全政党 1.0 になる。
+  // 兼任者はポスト数ではなく1人として数える（平均能力値・閣僚数とも人数ベース）。
   function cabinetFactors(lineup, profiles, senateProfiles) {
     var histByGroup = {}, histSum = 0;
-    HISTORICAL_CABINET.forEach(function (e) {
+    var histMinisters = uniqueMinisters(HISTORICAL_CABINET);
+    histMinisters.forEach(function (e) {
       var a = ministerAbility(e, profiles, senateProfiles);
       histSum += a;
       (histByGroup[e.group] = histByGroup[e.group] || []).push(a);
     });
-    var reference = histSum / HISTORICAL_CABINET.length;
+    var reference = histSum / histMinisters.length;
     var baseline = {};
     DISPLAY_GROUPS.forEach(function (g) {
       var arr = histByGroup[g.id];
@@ -209,7 +303,7 @@
     });
     var deviation = {}, counts = {};
     DISPLAY_GROUPS.forEach(function (g) { deviation[g.id] = 0; counts[g.id] = 0; });
-    (lineup || []).forEach(function (e) {
+    uniqueMinisters(lineup).forEach(function (e) {
       if (!e || !e.name) return;
       var g = e.group || "ind";
       if (typeof deviation[g] !== "number") { deviation[g] = 0; counts[g] = 0; }
@@ -220,19 +314,20 @@
     DISPLAY_GROUPS.forEach(function (g) {
       var n = counts[g.id] || 0;
       factors[g.id] = n === 0 ? 1
-        : 1 + 0.0035 * (deviation[g.id] / n) * Math.sqrt(n / HISTORICAL_CABINET.length);
+        : 1 + 0.0035 * (deviation[g.id] / n) * Math.sqrt(n / HISTORICAL_MINISTER_COUNT);
     });
-    return { factors: factors, baseline: baseline, reference: reference, deviation: deviation };
+    return { factors: factors, baseline: baseline, reference: reference,
+             deviation: deviation, counts: counts };
   }
 
   // 閣僚本人の選挙区補正。史実閣僚が史実どおり在任していれば 1.0。
   function ministerDistrictFactors(lineup, profiles, senateProfiles) {
     var hist = {};
-    HISTORICAL_CABINET.forEach(function (e) {
+    uniqueMinisters(HISTORICAL_CABINET).forEach(function (e) {
       if (e.candidateId) hist[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles, senateProfiles) - 100);
     });
     var current = {};
-    (lineup || []).forEach(function (e) {
+    uniqueMinisters(lineup).forEach(function (e) {
       if (e && e.candidateId)
         current[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles, senateProfiles) - 100);
     });
@@ -341,6 +436,8 @@
    *                                        // 位置（1始まり）を順位として扱い、
    *                                        // 従来の挙動をそのまま再現する
    *   cabinetLineup: [{post,name,group,candidateId?,...}] // 解散前の内閣布陣
+   *                                        // 1ポスト1行。同一人物の複数行は兼任で、
+   *                                        // 補正計算では1人として数える。
    *                                        // 省略時は史実内閣（補正なしと等価）
    * }
    * data: {constituencies, proportionalLists, blocks, profiles}
@@ -597,6 +694,11 @@
     DISPLAY_GROUPS: DISPLAY_GROUPS,
     PARTY_TO_GROUP: PARTY_TO_GROUP,
     HISTORICAL_CABINET: HISTORICAL_CABINET,
+    HISTORICAL_MINISTER_COUNT: HISTORICAL_MINISTER_COUNT,
+    ministerKey: ministerKey,
+    uniqueMinisters: uniqueMinisters,
+    splitCabinetPost: splitCabinetPost,
+    expandCabinetPosts: expandCabinetPosts,
     correction: correction,
     ABILITY_CALIBRATION: ABILITY_CALIBRATION,
     rawAbilityScore: rawAbilityScore,

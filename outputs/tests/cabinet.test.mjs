@@ -32,8 +32,45 @@ check("日本維新の会の表示名",
   engine.DISPLAY_GROUPS.find((g) => g.id === "ishin").name === "日本維新の会");
 
 // 史実内閣がデフォルトで、補正は全政党ちょうど1.0
-check("史実内閣は19ポスト", engine.HISTORICAL_CABINET.length === 19,
-  `(${engine.HISTORICAL_CABINET.length})`);
+// 兼務ポストは1ポスト1行に分割され、全28ポストを19人が兼任する
+check("史実内閣は28ポスト・19人",
+  engine.HISTORICAL_CABINET.length === 28 &&
+  engine.HISTORICAL_MINISTER_COUNT === 19 &&
+  engine.uniqueMinisters(engine.HISTORICAL_CABINET).length === 19,
+  `(${engine.HISTORICAL_CABINET.length}ポスト・${engine.HISTORICAL_MINISTER_COUNT}人)`);
+const postCountByName = {};
+for (const e of engine.HISTORICAL_CABINET) {
+  postCountByName[e.name] = (postCountByName[e.name] || 0) + 1;
+}
+check("史実内閣の兼任者（岡田2・樽床2・小平2・中塚4・前原3・下地2）",
+  postCountByName["岡田克也"] === 2 && postCountByName["樽床伸二"] === 2 &&
+  postCountByName["小平忠正"] === 2 && postCountByName["中塚一宏"] === 4 &&
+  postCountByName["前原誠司"] === 3 && postCountByName["下地幹郎"] === 2 &&
+  Object.values(postCountByName).filter((n) => n > 1).length === 6,
+  JSON.stringify(Object.fromEntries(
+    Object.entries(postCountByName).filter(([, n]) => n > 1))));
+check("分割後のポスト名に結合表記（・）が残っていない",
+  engine.HISTORICAL_CABINET.every((e) => !e.post.includes("・")),
+  engine.HISTORICAL_CABINET.map((e) => e.post).join(" / "));
+
+// 旧形式の結合ポストは兼任形式へ展開できる（担当者を保持）
+const expandedOld = engine.expandCabinetPosts([
+  { post: "副総理・内閣府特命担当大臣（行政刷新）", name: "岡田克也", group: "dpj" },
+  { post: "総務大臣・内閣府特命担当大臣（沖縄及び北方対策）国家公安委員会委員長・内閣府特命担当大臣（消費者）",
+    name: "小平忠正", group: "dpj" },
+  { post: "内閣府特命担当大臣（金融・新しい公共・少子化対策・男女共同参画）",
+    member: "中塚一宏" },
+  { post: "内閣府特命担当大臣（経済財政政策・科学技術政策）・国家戦略担当大臣",
+    name: "前原誠司", group: "dpj" },
+  { post: "内閣府特命担当大臣（防災）・郵政民営化担当大臣", name: "下地幹郎", group: "pnp" },
+]);
+check("旧形式の結合ポストを分割展開できる",
+  expandedOld.length === 2 + 4 + 4 + 3 + 2 &&
+  expandedOld.filter((e) => e.name === "岡田克也").length === 2 &&
+  expandedOld.filter((e) => e.name === "小平忠正").length === 4 &&
+  expandedOld.filter((e) => e.member === "中塚一宏").length === 4 &&
+  expandedOld.every((e) => !e.post.includes("・")),
+  expandedOld.map((e) => `${e.post}:${e.name || e.member}`).join(" / "));
 const hist = engine.cabinetFactors(engine.HISTORICAL_CABINET, data.profiles, data.senateProfiles);
 check("史実内閣の補正係数は全政党1.0",
   Object.values(hist.factors).every((f) => Math.abs(f - 1) < 1e-9),
@@ -42,6 +79,30 @@ const ministerFactors = engine.ministerDistrictFactors(engine.HISTORICAL_CABINET
 check("史実閣僚の選挙区補正は1.0",
   Object.values(ministerFactors).every((f) => Math.abs(f - 1) < 1e-9));
 
+// 兼任者は補正計算で1人として数える: 史実内閣に岡田克也の兼任ポストを
+// 追加しても、人数・平均能力値・補正係数は変わらない
+const extraConcurrent = [
+  ...engine.HISTORICAL_CABINET,
+  { post: "内閣府特命担当大臣（兼任テスト）", name: "岡田克也", group: "dpj",
+    candidateId: "mie-3-1" },
+  { post: "内閣府特命担当大臣（兼任テスト2）", name: "中塚一宏", group: "dpj",
+    candidateId: "kanagawa-12-3" },
+];
+const extraFactors = engine.cabinetFactors(extraConcurrent, data.profiles, data.senateProfiles);
+check("兼任ポストを追加しても補正は全政党1.0のまま（人数ベース）",
+  Object.values(extraFactors.factors).every((f) => Math.abs(f - 1) < 1e-9) &&
+  extraFactors.counts.dpj === hist.counts.dpj &&
+  extraFactors.counts.pnp === hist.counts.pnp,
+  `(dpj閣僚数=${extraFactors.counts.dpj}人, pnp=${extraFactors.counts.pnp}人)`);
+// 同一人物を何ポストに任命しても、1ポストだけの場合と同じ補正になる
+const singlePost = [{ post: "副総理", name: "兼任テスト大臣", group: "dpj", ability: 130 }];
+const manyPosts = Array.from({ length: 5 }, (_, i) => ({
+  post: `ポスト${i + 1}`, name: "兼任テスト大臣", group: "dpj", ability: 130 }));
+check("同一人物の複数ポスト任命は1人分として計算される",
+  engine.cabinetFactors(singlePost, data.profiles).factors.dpj ===
+  engine.cabinetFactors(manyPosts, data.profiles).factors.dpj &&
+  engine.cabinetFactors(manyPosts, data.profiles).counts.dpj === 1);
+
 // 無変更で史実議席を完全再現
 const base = engine.simulate(data, { cabinetLineup: engine.HISTORICAL_CABINET });
 const expected = { ldp: 294, dpj: 57, ishin: 54, komei: 31, your: 18, mirai: 9,
@@ -49,6 +110,13 @@ const expected = { ldp: 294, dpj: 57, ishin: 54, komei: 31, your: 18, mirai: 9,
 check("史実内閣・無変更で史実議席を完全再現",
   Object.entries(expected).every(([g, n]) => base.tally[g].total === n),
   JSON.stringify(Object.fromEntries(Object.entries(base.tally).map(([g, t]) => [g, t.total]))));
+
+// 兼任ポストを追加しただけでは結果は変わらない
+const extraResult = engine.simulate(data, { cabinetLineup: extraConcurrent });
+check("兼任ポスト追加のみでは史実議席のまま",
+  Object.entries(expected).every(([g, n]) => extraResult.tally[g].total === n),
+  JSON.stringify(Object.fromEntries(
+    Object.entries(extraResult.tally).map(([g, t]) => [g, t.total]))));
 
 // 布陣を弱くすると民主党の議席が減り、強くすると増える
 const weak = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 70, candidateId: undefined }));
@@ -65,9 +133,10 @@ check("強い布陣で民主党の補正係数が1超",
 check("強い布陣で民主党の議席が増える",
   strongResult.tally.dpj.total > 57, `(57→${strongResult.tally.dpj.total})`);
 
-// 閣僚1人の交代でも結果が動く（副総理を能力の低い新人へ）
-const oneWeak = engine.HISTORICAL_CABINET.map((m, i) =>
-  i === 1 ? { ...m, name: "新人", candidateId: undefined, ability: 70 } : m);
+// 閣僚1人の交代でも結果が動く（岡田克也の担当2ポストとも能力の低い新人へ）
+const oneWeak = engine.HISTORICAL_CABINET.map((m) =>
+  m.name === "岡田克也"
+    ? { ...m, name: "新人", candidateId: undefined, ability: 70 } : m);
 const oneWeakResult = engine.simulate(data, { cabinetLineup: oneWeak });
 check("閣僚1人の交代でも議席が動く",
   oneWeakResult.tally.dpj.total !== 57, `(57→${oneWeakResult.tally.dpj.total})`);
