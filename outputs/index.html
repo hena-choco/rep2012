@@ -30,8 +30,10 @@
        （解散時点の布陣。法務大臣は田中慶秋の辞任を受けて就任した滝実）です。
        閣僚は解散前の衆議院議員479人・参議院議員242人（＋民間人の森本敏）から
        自由に選べます。連立の組み合わせも布陣で表現できます。</p>
-    <p>閣僚の経験・能力は選挙結果に影響します。能力値は当選回数・地方経験・
-       閣僚級経験・推薦支持から算出し、布陣の平均能力が史実内閣を上回れば
+    <p>閣僚の経験・能力は選挙結果に影響します。能力値はIQに類似した
+       平均100・標準偏差15の尺度で、当選回数・地方経験・閣僚級経験・推薦支持等から
+       算出した経験スコアを解散前衆参議員721人の分布で標準化したものです。
+       布陣の平均能力が史実内閣を上回れば
        その政党の得票にプラス、下回ればマイナスの補正が掛かります。
        閣僚本人の選挙区にも補正が掛かります。史実どおりの布陣では補正は
        ちょうど1.0で、結果は史実どおり（自民294・民主57・日本維新の会54・公明31…）になります。</p>
@@ -111,7 +113,8 @@
   <section id="screen-members" class="screen">
     <h2>議員データ（参照）</h2>
     <p>解散直前の衆議院議員479人と、2012年12月時点の参議院議員242人です。
-       内閣編成・組閣の閣僚候補プールとしても使われます。</p>
+       内閣編成・組閣の閣僚候補プールとしても使われます。
+       能力値は平均100・標準偏差15の尺度です。</p>
     <div class="toolbar">
       <select id="member-house">
         <option value="house">衆議院（解散前・479人）</option>
@@ -120,6 +123,11 @@
       <input id="member-search" type="search" placeholder="氏名・選挙区で検索">
       <select id="member-group-filter"><option value="">全会派</option></select>
       <select id="member-party-filter"><option value="">全政党</option></select>
+      <select id="member-sort">
+        <option value="ability-desc">能力値の高い順</option>
+        <option value="ability-asc">能力値の低い順</option>
+        <option value="name">氏名順</option>
+      </select>
       <span id="member-note"></span>
     </div>
     <div id="member-list"></div>
@@ -153,6 +161,10 @@
         <h3>選挙区マップ（都道府県別・北海道から沖縄まで）</h3>
         <div id="counting-map"></div>
         <div id="counting-legend"></div>
+        <h3>比例代表（11ブロック）</h3>
+        <p class="meta">ブロックごとに定数分のセルを並べ、配分が確定したブロックから
+           当選者の政党カラーで色分けされます。セルをクリックすると当選者プロフィールが表示されます。</p>
+        <div id="counting-pr"></div>
       </div>
       <div class="counting-side">
         <h3>議席ボード</h3>
@@ -193,6 +205,38 @@
     <div id="cabinet-posts"></div>
   </section>
 </main>
+
+<div id="picker-modal" class="hidden">
+  <div id="picker-card">
+    <button id="picker-close">×</button>
+    <h3 id="picker-title">議員を選択</h3>
+    <div class="toolbar" id="picker-filters">
+      <select id="picker-house">
+        <option value="">衆参両方</option>
+        <option value="衆">衆議院</option>
+        <option value="参">参議院</option>
+      </select>
+      <input id="picker-search" type="search" placeholder="名前で検索">
+      <select id="picker-party"><option value="">全政党</option></select>
+      <select id="picker-caucus"><option value="">全会派</option></select>
+      <input id="picker-constituency" type="search" placeholder="選挙区で検索">
+      <label>能力値 <input id="picker-ability-min" type="number" placeholder="下限" style="width:5em">
+        〜 <input id="picker-ability-max" type="number" placeholder="上限" style="width:5em"></label>
+      <select id="picker-sort">
+        <option value="ability-desc">能力値の高い順</option>
+        <option value="ability-asc">能力値の低い順</option>
+        <option value="name">氏名順</option>
+        <option value="party">政党順</option>
+      </select>
+      <span id="picker-note"></span>
+    </div>
+    <div id="picker-list"></div>
+    <div class="toolbar">
+      <button id="picker-clear">選択を外す（空欄にする）</button>
+      <button id="picker-cancel">キャンセル</button>
+    </div>
+  </div>
+</div>
 
 <div id="profile-modal" class="hidden">
   <div id="profile-card">

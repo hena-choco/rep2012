@@ -13,11 +13,21 @@
  *   地方経験タグ数×0.02 (上限3)、推薦支持あり+0.05、
  *   略歴に「大臣」「首相」を含む場合+0.06。
  *
+ * 能力値（IQ類似尺度）:
+ *   経験スコア（rawAbilityScore）を解散前衆院479人・参院242人（計721人）の
+ *   分布で標準化し、平均100・標準偏差15の尺度にしたもの。
+ *   経験スコア = 現職10 / 元職6 / 新人0 + 当選回数×1.6（上限12回）
+ *     + 地方経験タグ数×1.5（上限3）+ 推薦支持1
+ *     + 略歴の役職段階（首相14 / 大臣・長官10 / 委員長・党代表・幹事長等7 /
+ *       副大臣・政務官・知事・市長・教授5 / 秘書1）。
+ *   参院議員は現職として扱い、当選回数の代わりに在任期間の目安
+ *   （2013年改選組4.8 / 2016年改選組3.2）を加える。解散前衆院議員のうち
+ *   2012年不出馬でプロフィールがない議員は現職平均の当選5回で代替する。
+ *   校正定数は721人の経験スコアの平均20.905・標準偏差7.155。
+ *   候補者にも同じ尺度を適用する（新人候補は平均より低くなる）。
+ *
  * 解散前の内閣布陣の補正（cabinetFactors / 閣僚本人の選挙区補正）:
- *   閣僚の能力値 ministerAbility は 40 を基礎に、当選回数×2 (上限10回)、
- *   地方経験タグ数×2 (上限3)、閣僚級経験（略歴に大臣・首相・長官・委員長）+8、
- *   推薦支持+2 で算出し 90 を上限とする（明示 ability があればそれを使う）。
- *   政党への補正 = 1 + 0.25 × ((自党閣僚の平均能力値 − 基準能力値) ÷ 50)
+ *   政党への補正 = 1 + 0.0035 × (自党閣僚の平均能力値 − 基準能力値)
  *     × √(自党閣僚数 ÷ 史実閣僚総数19)。閣僚を総入れ替えしても補正は概ね
  *     ±20% の範囲に収まる。
  *   基準能力値は、史実内閣に閣僚がいた政党はその政党の史実閣僚の平均能力値、
@@ -74,39 +84,101 @@
     { post: "内閣総理大臣", name: "野田佳彦", group: "dpj", candidateId: "chiba-4-1" },
     { post: "副総理・内閣府特命担当大臣（行政刷新）", name: "岡田克也", group: "dpj", candidateId: "mie-3-1" },
     { post: "総務大臣・内閣府特命担当大臣（沖縄及び北方対策）", name: "樽床伸二", group: "dpj", candidateId: "osaka-12-3" },
-    { post: "法務大臣", name: "滝実", group: "dpj", houseWins: 6, career: "法務大臣〈元〉衆院議員" },
+    { post: "法務大臣", name: "滝実", group: "dpj", status: "元", houseWins: 6, career: "法務大臣〈元〉衆院議員" },
     { post: "外務大臣", name: "玄葉光一郎", group: "dpj", candidateId: "fukushima-3-1" },
     { post: "財務大臣", name: "城島光力", group: "dpj", candidateId: "kanagawa-10-2" },
     { post: "文部科学大臣", name: "田中真紀子", group: "dpj", candidateId: "niigata-5-2" },
     { post: "厚生労働大臣", name: "三井辨雄", group: "dpj", candidateId: "hokkaido-2-2" },
-    { post: "農林水産大臣", name: "郡司彰", group: "dpj", houseWins: 3, career: "農林水産大臣・参議院議員" },
+    { post: "農林水産大臣", name: "郡司彰", group: "dpj", house: "senate", termEndYear: 2013, houseWins: 3, career: "農林水産大臣・参議院議員" },
     { post: "経済産業大臣", name: "枝野幸男", group: "dpj", candidateId: "saitama-5-1" },
-    { post: "国土交通大臣", name: "羽田雄一郎", group: "dpj", houseWins: 3, career: "国土交通大臣・参議院議員" },
-    { post: "環境大臣", name: "長浜博行", group: "dpj", houseWins: 5, career: "環境大臣〈元〉内閣官房副長官・衆院議員・参議院議員" },
-    { post: "防衛大臣", name: "森本敏", group: "ind", houseWins: 0, career: "防衛大臣（民間人）・防衛大学校教授" },
+    { post: "国土交通大臣", name: "羽田雄一郎", group: "dpj", house: "senate", termEndYear: 2016, houseWins: 3, career: "国土交通大臣・参議院議員" },
+    { post: "環境大臣", name: "長浜博行", group: "dpj", house: "senate", termEndYear: 2013, houseWins: 5, career: "環境大臣〈元〉内閣官房副長官・衆院議員・参議院議員" },
+    { post: "防衛大臣", name: "森本敏", group: "ind", status: "新", houseWins: 0, career: "防衛大臣（民間人）・防衛大学校教授" },
     { post: "内閣官房長官", name: "藤村修", group: "dpj", candidateId: "osaka-7-3" },
-    { post: "復興大臣", name: "平野達男", group: "dpj", houseWins: 2, career: "復興大臣・参議院議員" },
+    { post: "復興大臣", name: "平野達男", group: "dpj", house: "senate", termEndYear: 2013, houseWins: 2, career: "復興大臣・参議院議員" },
     { post: "国家公安委員会委員長・内閣府特命担当大臣（消費者）", name: "小平忠正", group: "dpj", candidateId: "hokkaido-10-2" },
     { post: "内閣府特命担当大臣（金融・新しい公共・少子化対策・男女共同参画）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
     { post: "内閣府特命担当大臣（経済財政政策・科学技術政策）・国家戦略担当大臣", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
     { post: "内閣府特命担当大臣（防災）・郵政民営化担当大臣", name: "下地幹郎", group: "pnp", candidateId: "okinawa-1-2" }
   ];
 
-  // 閣僚の能力値（経験・能力のモデル化）。entry は
-  // {name, group, candidateId?, houseWins?, career?, localExperience?, ability?}
+  // ---- 能力値（平均100・標準偏差15のIQ類似尺度）----
+  var ABILITY_CALIBRATION = { meanRaw: 20.904576976421637, sdRaw: 7.155285225051593 };
+
+  function careerTier(career) {
+    var c = career || "";
+    if (/(首相|総理)/.test(c)) return 14;
+    if (/(大臣|長官)/.test(c)) return 10;
+    if (/(委員長|党代表|代表・|幹事長|政調会長)/.test(c)) return 7;
+    if (/(副大臣|政務官|知事|市長|教授)/.test(c)) return 5;
+    if (/秘書/.test(c)) return 1;
+    return 0;
+  }
+
+  // 経験スコア。input: {status, houseWins, localExperience, recommendation,
+  //   career, house:"house"|"senate", termEndYear, incumbent}
+  function rawAbilityScore(input) {
+    input = input || {};
+    var score;
+    if (input.house === "senate") {
+      score = 10 + (input.termEndYear === 2013 ? 4.8 : 3.2);
+    } else {
+      score = input.status === "前" || input.incumbent ? 10
+        : input.status === "元" ? 6 : 0;
+      var wins = typeof input.houseWins === "number" ? input.houseWins
+        : input.incumbent ? 5 : 0; // 不出馬現職は現職平均の当選5回で代替
+      score += Math.min(wins, 12) * 1.6;
+    }
+    var local = input.localExperience ? input.localExperience.length : 0;
+    score += Math.min(local, 3) * 1.5;
+    if (input.recommendation) score += 1;
+    score += careerTier(input.career);
+    return score;
+  }
+
+  function abilityFromRaw(raw) {
+    return 100 + 15 * (raw - ABILITY_CALIBRATION.meanRaw) / ABILITY_CALIBRATION.sdRaw;
+  }
+
+  // 候補者プロフィールから能力値を算出する
+  function candidateAbility(profile) {
+    if (!profile) return abilityFromRaw(rawAbilityScore({}));
+    return abilityFromRaw(rawAbilityScore(profile));
+  }
+
+  // 解散前衆院議員・参院議員の能力値。member はデータの議員レコード、
+  // profile は候補者プロフィール（あれば）。
+  function memberAbility(member, profile, house) {
+    if (house === "senate") {
+      return abilityFromRaw(rawAbilityScore({
+        house: "senate", termEndYear: member.termEndYear,
+        localExperience: profile && profile.localExperience,
+        recommendation: profile && profile.recommendation,
+        career: profile && profile.career
+      }));
+    }
+    if (profile) return candidateAbility(profile);
+    return abilityFromRaw(rawAbilityScore({ incumbent: true }));
+  }
+
+  // 閣僚の能力値。entry は {name, group, candidateId?, houseWins?, career?,
+  //   status?, house?, termEndYear?, localExperience?, ability?}
   function ministerAbility(entry, profiles) {
-    if (!entry) return 50;
+    if (!entry) return 100;
     if (typeof entry.ability === "number") return entry.ability;
     var p = (entry.candidateId && profiles && profiles[entry.candidateId]) || null;
-    var wins = typeof entry.houseWins === "number" ? entry.houseWins
-      : p && typeof p.houseWins === "number" ? p.houseWins : 0;
-    var local = entry.localExperience ? entry.localExperience.length
-      : p && p.localExperience ? p.localExperience.length : 0;
-    var career = entry.career || (p && p.career) || "";
-    var a = 40 + Math.min(wins, 10) * 2 + Math.min(local, 3) * 2;
-    if (/(大臣|首相|長官|委員長)/.test(career)) a += 8;
-    if (p && p.recommendation) a += 2;
-    return Math.min(a, 90);
+    if (p && !entry.house && typeof entry.houseWins !== "number" && !entry.career) {
+      return candidateAbility(p);
+    }
+    return abilityFromRaw(rawAbilityScore({
+      status: entry.status || (p && p.status),
+      houseWins: typeof entry.houseWins === "number" ? entry.houseWins
+        : p && typeof p.houseWins === "number" ? p.houseWins : undefined,
+      localExperience: entry.localExperience || (p && p.localExperience),
+      recommendation: p && p.recommendation,
+      career: entry.career || (p && p.career),
+      house: entry.house, termEndYear: entry.termEndYear
+    }));
   }
 
   // 内閣布陣から政党別補正係数を算出する。史実内閣では全政党 1.0 になる。
@@ -137,7 +209,7 @@
     DISPLAY_GROUPS.forEach(function (g) {
       var n = counts[g.id] || 0;
       factors[g.id] = n === 0 ? 1
-        : 1 + 0.25 * ((deviation[g.id] / n) / 50) * Math.sqrt(n / HISTORICAL_CABINET.length);
+        : 1 + 0.0035 * (deviation[g.id] / n) * Math.sqrt(n / HISTORICAL_CABINET.length);
     });
     return { factors: factors, baseline: baseline, reference: reference, deviation: deviation };
   }
@@ -146,12 +218,12 @@
   function ministerDistrictFactors(lineup, profiles) {
     var hist = {};
     HISTORICAL_CABINET.forEach(function (e) {
-      if (e.candidateId) hist[e.candidateId] = 1 + 0.0008 * (ministerAbility(e, profiles) - 50);
+      if (e.candidateId) hist[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles) - 100);
     });
     var current = {};
     (lineup || []).forEach(function (e) {
       if (e && e.candidateId)
-        current[e.candidateId] = 1 + 0.0008 * (ministerAbility(e, profiles) - 50);
+        current[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles) - 100);
     });
     var out = {};
     Object.keys(hist).forEach(function (id) { out[id] = (current[id] || 1) / hist[id]; });
@@ -184,17 +256,34 @@
       });
       return totals;
     }
+    // 候補者ごとの得票を投票政党別に分解する（グラフ表示用）。
+    // 戻り値: {candidate: {total, byParty:{groupId:票数}}, abstain:{total,byParty}}
+    function breakdown(tally, voteMap, allowed) {
+      var out = {};
+      Object.keys(tally || {}).forEach(function (g) {
+        if (!(tally[g] > 0)) return;
+        var cand = voteMap && voteMap[g];
+        var key = cand && (!allowed || allowed.indexOf(cand) >= 0) ? cand : "棄権";
+        if (!out[key]) out[key] = { total: 0, byParty: {} };
+        out[key].total += tally[g];
+        out[key].byParty[g] = (out[key].byParty[g] || 0) + tally[g];
+      });
+      return out;
+    }
     function topTwo(totals) {
       return Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; }).slice(0, 2);
     }
     function runHouse(tally, majority) {
       var round1 = count(tally, votes, null);
+      var breakdown1 = breakdown(tally, votes, null);
       var ranked = topTwo(round1);
       if (ranked.length && round1[ranked[0]] >= majority) {
-        return { round1: round1, runoff: null, winner: ranked[0], decisiveRound: 1 };
+        return { round1: round1, runoff: null, breakdown1: breakdown1,
+                 runoffBreakdown: null, winner: ranked[0], decisiveRound: 1 };
       }
       if (ranked.length < 2) {
-        return { round1: round1, runoff: null, winner: ranked[0] || null, decisiveRound: 1 };
+        return { round1: round1, runoff: null, breakdown1: breakdown1,
+                 runoffBreakdown: null, winner: ranked[0] || null, decisiveRound: 1 };
       }
       var runoffMap = {};
       Object.keys(tally || {}).forEach(function (g) {
@@ -202,7 +291,9 @@
       });
       var runoff = count(tally, runoffMap, ranked);
       var winner = (runoff[ranked[0]] || 0) >= (runoff[ranked[1]] || 0) ? ranked[0] : ranked[1];
-      return { round1: round1, runoff: runoff, winner: winner, decisiveRound: 2, finalists: ranked };
+      return { round1: round1, runoff: runoff, breakdown1: breakdown1,
+               runoffBreakdown: breakdown(tally, runoffMap, ranked),
+               winner: winner, decisiveRound: 2, finalists: ranked };
     }
     var house = runHouse(houseTally, 241);
     var senate = runHouse(senateTally, 122);
@@ -441,6 +532,11 @@
     PARTY_TO_GROUP: PARTY_TO_GROUP,
     HISTORICAL_CABINET: HISTORICAL_CABINET,
     correction: correction,
+    ABILITY_CALIBRATION: ABILITY_CALIBRATION,
+    rawAbilityScore: rawAbilityScore,
+    abilityFromRaw: abilityFromRaw,
+    candidateAbility: candidateAbility,
+    memberAbility: memberAbility,
     ministerAbility: ministerAbility,
     cabinetFactors: cabinetFactors,
     ministerDistrictFactors: ministerDistrictFactors,

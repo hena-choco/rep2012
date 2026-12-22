@@ -253,6 +253,36 @@
     return { tally: cum, seats: seats, calledDistricts: calledDistricts, calledBlocks: calledBlocks };
   }
 
+  // 比例ブロック表示用サマリー: ブロックごとに定数分のセル（当選者）と
+  // 政党別配分議席・得票率を返す。セル総数は比例定数180と一致する。
+  function prBlockSummary(result, engine) {
+    return result.blockResults.map(function (br) {
+      var cells = [];
+      var parties = Object.keys(br.partyResults).map(function (party) {
+        var pr = br.partyResults[party];
+        return {
+          party: party,
+          group: engine.PARTY_TO_GROUP[party] || "shoha",
+          seats: pr.seats,
+          winnerCount: pr.winners.length,
+          votesShare: pr.votesShare,
+          winners: pr.winners
+        };
+      }).sort(function (a, b) { return b.seats - a.seats || b.votesShare - a.votesShare; });
+      parties.forEach(function (pr) {
+        pr.winners.forEach(function (e) {
+          cells.push({ name: e.name, candidateId: e.candidateId, party: pr.party, group: pr.group });
+        });
+      });
+      // 名簿不足で当選者が定数に満たない分は空席セルで埋める
+      while (cells.length < br.block.seats) cells.push(null);
+      return {
+        block: br.block, seats: br.block.seats, cells: cells,
+        parties: parties, callMinute: blockCallMinute(br.block)
+      };
+    });
+  }
+
   var api = {
     NOTABLE: NOTABLE,
     clockLabel: clockLabel,
@@ -260,7 +290,8 @@
     blockCallMinute: blockCallMinute,
     countingRate: countingRate,
     buildTimeline: buildTimeline,
-    tallyAt: tallyAt
+    tallyAt: tallyAt,
+    prBlockSummary: prBlockSummary
   };
   global.SimCounting = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

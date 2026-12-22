@@ -103,3 +103,35 @@ select.cabinet-select { min-width: 220px; padding: 4px; }
   padding: 5px 10px; cursor: pointer; font-size: 13px; }
 .file-label input[type=file] { display: none; }
 .meta { color: #616a6b; font-size: 12px; }
+
+/* 議員ピッカー */
+#picker-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex;
+  align-items: center; justify-content: center; z-index: 20; }
+#picker-card { background: #fff; border-radius: 10px; padding: 18px 20px;
+  max-width: 920px; width: 96%; max-height: 90vh; overflow: auto; position: relative; }
+#picker-card h3 { margin-top: 0; }
+#picker-close { position: absolute; top: 8px; right: 12px; background: none;
+  border: none; font-size: 22px; }
+#picker-filters input[type=search] { min-width: 150px; }
+#picker-list { max-height: 52vh; overflow: auto; margin-bottom: 12px; }
+#picker-list table { margin-bottom: 0; }
+#picker-list td, #picker-list th { font-size: 13px; padding: 4px 8px; }
+
+/* 比例ブロック表示 */
+.pr-cell { width: 72px; }
+.pr-cell.vacant { background: #f2f3f4; color: #aab7b8; }
+.pr-block-detail { margin-top: 4px; }
+
+/* 首班指名グラフ */
+.pm-graph { background: #fff; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; }
+.pm-graph-row { display: grid; grid-template-columns: 110px 1fr 64px; gap: 10px;
+  align-items: center; padding: 3px 0; }
+.pm-graph-name { font-weight: bold; font-size: 14px; text-align: right; }
+.pm-graph-bar { position: relative; display: flex; height: 22px; background: #eceff1;
+  border-radius: 3px; overflow: visible; }
+.pm-graph-seg { display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: bold; min-width: 0; overflow: hidden; white-space: nowrap; }
+.pm-graph-seg:first-child { border-radius: 3px 0 0 3px; }
+.pm-majority-line { position: absolute; top: -3px; bottom: -3px; width: 2px;
+  background: #1c2833; }
+.pm-graph-total { font-variant-numeric: tabular-nums; font-size: 13px; }

@@ -66,5 +66,21 @@ check(`民主2倍時も最終集計がエンジンと一致 (民主 ${movedFinal
 const movedTickers = movedTimeline.events.flatMap((e) => e.tickers);
 check("民主2倍時テロップ: 民主100議席到達", movedTickers.some((t) => t.includes("民主党、100議席に到達")));
 
+// 比例ブロック表示サマリー: セル総数180・当選者数がエンジンと一致
+const prSummary = counting.prBlockSummary(result, engine);
+check(`比例ブロック表示: 11ブロック (実際 ${prSummary.length})`, prSummary.length === 11);
+check(`比例セル総数 180 (実際 ${prSummary.reduce((a, b) => a + b.cells.length, 0)})`,
+  prSummary.reduce((a, b) => a + b.cells.length, 0) === 180);
+const prCellWinners = prSummary.flatMap((b) => b.cells).filter(Boolean);
+check(`比例当選者セル数 180 (実際 ${prCellWinners.length})`, prCellWinners.length === 180);
+for (const g of engine.DISPLAY_GROUPS) {
+  const n = prCellWinners.filter((c) => c.group === g.id).length;
+  check(`比例セル ${g.name} ${n} (エンジン ${result.tally[g.id].pr})`,
+    n === result.tally[g.id].pr);
+}
+check("比例ブロック別: 定数とセル数が一致し得票率・配分議席を持つ",
+  prSummary.every((b) => b.cells.length === b.seats &&
+    b.parties.every((pr) => typeof pr.votesShare === "number" && typeof pr.seats === "number")));
+
 console.log(ok ? "\n全項目OK" : "\nNGあり");
 process.exit(ok ? 0 : 1);

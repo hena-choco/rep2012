@@ -49,14 +49,14 @@ check("史実内閣・無変更で史実議席を完全再現",
   JSON.stringify(Object.fromEntries(Object.entries(base.tally).map(([g, t]) => [g, t.total]))));
 
 // 布陣を弱くすると民主党の議席が減り、強くすると増える
-const weak = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 20, candidateId: undefined }));
+const weak = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 70, candidateId: undefined }));
 const weakResult = engine.simulate(data, { cabinetLineup: weak });
 check("弱い布陣で民主党の補正係数が1未満",
   weakResult.cabinetFactors.dpj < 1, `(×${weakResult.cabinetFactors.dpj.toFixed(3)})`);
 check("弱い布陣で民主党の議席が減る",
   weakResult.tally.dpj.total < 57, `(57→${weakResult.tally.dpj.total})`);
 
-const strong = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 90 }));
+const strong = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 145 }));
 const strongResult = engine.simulate(data, { cabinetLineup: strong });
 check("強い布陣で民主党の補正係数が1超",
   strongResult.cabinetFactors.dpj > 1, `(×${strongResult.cabinetFactors.dpj.toFixed(3)})`);
@@ -65,13 +65,13 @@ check("強い布陣で民主党の議席が増える",
 
 // 閣僚1人の交代でも結果が動く（副総理を能力の低い新人へ）
 const oneWeak = engine.HISTORICAL_CABINET.map((m, i) =>
-  i === 1 ? { ...m, name: "新人", candidateId: undefined, ability: 40 } : m);
+  i === 1 ? { ...m, name: "新人", candidateId: undefined, ability: 70 } : m);
 const oneWeakResult = engine.simulate(data, { cabinetLineup: oneWeak });
 check("閣僚1人の交代でも議席が動く",
   oneWeakResult.tally.dpj.total !== 57, `(57→${oneWeakResult.tally.dpj.total})`);
 
 // 他党の閣僚を加えるとその政党に補正が掛かる
-const ldpCabinet = engine.HISTORICAL_CABINET.map((m) => ({ ...m, group: "ldp", ability: 85 }));
+const ldpCabinet = engine.HISTORICAL_CABINET.map((m) => ({ ...m, group: "ldp", ability: 130 }));
 const ldpResult = engine.simulate(data, { cabinetLineup: ldpCabinet });
 check("自民党中心の布陣で自民党にプラス補正",
   ldpResult.cabinetFactors.ldp > 1 && ldpResult.tally.ldp.total > 294,
@@ -123,6 +123,46 @@ check("決選投票で勝者を指名した政党が組閣の母体",
   pm3.nominatingParties.includes("dpj") && pm3.nominatingParties.includes("ishin") &&
   !pm3.nominatingParties.includes("ldp"),
   JSON.stringify(pm3.nominatingParties));
+
+// 能力値分布: 解散前衆参721人で平均約100・標準偏差約15
+const profileByName = {};
+for (const pr of Object.values(data.profiles)) {
+  if (!profileByName[pr.name]) profileByName[pr.name] = pr;
+}
+const abilities = [
+  ...data.houseMembers.map((m) =>
+    engine.memberAbility(m, data.profiles[m.candidateId2012], "house")),
+  ...data.senateMembers.map((m) =>
+    engine.memberAbility(m, profileByName[m.name], "senate")),
+];
+const mean = abilities.reduce((a, b) => a + b, 0) / abilities.length;
+const sd = Math.sqrt(abilities.reduce((a, b) => a + (b - mean) ** 2, 0) / abilities.length);
+check("能力値分布: 721人・平均約100・標準偏差約15",
+  abilities.length === 721 && Math.abs(mean - 100) < 0.5 && Math.abs(sd - 15) < 0.5,
+  `(n=${abilities.length}, 平均=${mean.toFixed(2)}, SD=${sd.toFixed(2)}, ` +
+  `範囲=${Math.min(...abilities).toFixed(0)}〜${Math.max(...abilities).toFixed(0)})`);
+
+// 首班指名グラフ用 breakdown: 票数合計が衆480・参242と一致
+function breakdownTotal(bd) {
+  return Object.values(bd || {}).reduce((a, r) => a + r.total, 0);
+}
+function breakdownPartyTotal(bd) {
+  return Object.values(bd || {}).reduce(
+    (a, r) => a + Object.values(r.byParty).reduce((x, y) => x + y, 0), 0);
+}
+check("首班指名 breakdown 合計: 衆480・参242",
+  breakdownTotal(pm.house.breakdown1) === 480 &&
+  breakdownPartyTotal(pm.house.breakdown1) === 480 &&
+  breakdownTotal(pm.senate.breakdown1) === 242 &&
+  breakdownPartyTotal(pm.senate.breakdown1) === 242,
+  `(衆=${breakdownTotal(pm.house.breakdown1)}, 参=${breakdownTotal(pm.senate.breakdown1)})`);
+check("首班指名 breakdown: 安倍晋三294票は自民党票のみ",
+  pm.house.breakdown1["安倍晋三"].total === 294 &&
+  pm.house.breakdown1["安倍晋三"].byParty.ldp === 294);
+check("決選投票 breakdown 合計も衆480・参242",
+  breakdownTotal(pm3.house.runoffBreakdown) === 480 &&
+  breakdownTotal(pm3.senate.runoffBreakdown) === 242,
+  `(衆=${breakdownTotal(pm3.house.runoffBreakdown)}, 参=${breakdownTotal(pm3.senate.runoffBreakdown)})`);
 
 console.log(ok ? "\n内閣・首班指名検証: 全項目OK" : "\n内閣・首班指名検証: NGあり");
 process.exit(ok ? 0 : 1);
