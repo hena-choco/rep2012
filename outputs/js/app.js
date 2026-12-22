@@ -869,7 +869,7 @@
       if (!el) return;
       if (!cell) {
         el.className = "district-cell pr-cell vacant";
-        el.title = bs.block.name + "ブロック 空席（名簿不足）";
+        el.title = bs.block.name + "ブロック 空席（候補者不足）";
         el.querySelector(".cell-name").textContent = "空席";
         return;
       }

@@ -40,20 +40,20 @@
 (function (global) {
   "use strict";
 
-  // 政党カラーは指定色に統一（text はタグ文字色。明るい色には濃色を使う）
+  // 政党カラーは指定色に統一（背景が政党カラーの要素の文字色は全政党 #fff）
   var DISPLAY_GROUPS = [
-    { id: "ldp", name: "自民党", color: "#D32F2F", text: "#ffffff" },
-    { id: "dpj", name: "民主党", color: "#1976D2", text: "#ffffff" },
-    { id: "ishin", name: "日本維新の会", color: "#8BC34A", text: "#1c2833" },
-    { id: "komei", name: "公明党", color: "#F06292", text: "#1c2833" },
-    { id: "your", name: "みんなの党", color: "#80B745", text: "#1c2833" },
-    { id: "mirai", name: "日本未来の党", color: "#49A25A", text: "#ffffff" },
-    { id: "jcp", name: "共産党", color: "#7957DA", text: "#ffffff" },
-    { id: "sdp", name: "社民党", color: "#4FC3F7", text: "#1c2833" },
-    { id: "daichi", name: "新党大地", color: "#2E7D32", text: "#ffffff" },
-    { id: "pnp", name: "国民新党", color: "#D08C3F", text: "#1c2833" },
-    { id: "shoha", name: "諸派", color: "#757575", text: "#ffffff" },
-    { id: "ind", name: "無所属", color: "#BDBDBD", text: "#1c2833" }
+    { id: "ldp", name: "自民党", color: "#D32F2F", text: "#fff" },
+    { id: "dpj", name: "民主党", color: "#1976D2", text: "#fff" },
+    { id: "ishin", name: "日本維新の会", color: "#8BC34A", text: "#fff" },
+    { id: "komei", name: "公明党", color: "#F06292", text: "#fff" },
+    { id: "your", name: "みんなの党", color: "#80B745", text: "#fff" },
+    { id: "mirai", name: "日本未来の党", color: "#49A25A", text: "#fff" },
+    { id: "jcp", name: "共産党", color: "#7957DA", text: "#fff" },
+    { id: "sdp", name: "社民党", color: "#4FC3F7", text: "#fff" },
+    { id: "daichi", name: "新党大地", color: "#2E7D32", text: "#fff" },
+    { id: "pnp", name: "国民新党", color: "#D08C3F", text: "#fff" },
+    { id: "shoha", name: "諸派", color: "#757575", text: "#fff" },
+    { id: "ind", name: "無所属", color: "#BDBDBD", text: "#fff" }
   ];
   // 政党コード -> 表示区分
   var PARTY_TO_GROUP = {
@@ -455,20 +455,10 @@
         var share = b.baseShares[party] || 0;
         partyVotes[party] = share * factor(party);
       });
-      // ドント方式
-      var seats = {};
-      Object.keys(partyVotes).forEach(function (p) { seats[p] = 0; });
-      for (var s = 0; s < b.seats; s++) {
-        var best = null, bestVal = -1;
-        Object.keys(partyVotes).forEach(function (p) {
-          var v = partyVotes[p] / (seats[p] + 1);
-          if (v > bestVal) { bestVal = v; best = p; }
-        });
-        if (best === null || bestVal <= 0) break;
-        seats[best]++;
-      }
-      // 名簿から当選者を確定
-      var partyResults = {};
+      // 当選可能な名簿候補（小選挙区当選者・惜敗率10%未満の重複候補・
+      // 無効化された候補を除く）を先に確定する。その人数が政党ごとの
+      // 獲得議席の上限になる。
+      var eligibleByParty = {};
       Object.keys(lists).forEach(function (party) {
         var eligible = lists[party].filter(function (e) {
           if (prDisabled[e.candidateId]) return false;
@@ -492,6 +482,27 @@
           var sb = candResult[b2.candidateId] ? candResult[b2.candidateId].sekihairitsu : 0;
           return sb - sa;
         });
+        eligibleByParty[party] = eligible;
+      });
+      // ドント方式（名簿候補者数を上限とする）。上限に達した政党は
+      // 以後の配分から除外され、あふれた議席は他党へ再配分される。
+      // 全党合計の当選可能候補者数が定数に満たない場合のみ欠員が出る。
+      var seats = {};
+      Object.keys(partyVotes).forEach(function (p) { seats[p] = 0; });
+      for (var s = 0; s < b.seats; s++) {
+        var best = null, bestVal = -1;
+        Object.keys(partyVotes).forEach(function (p) {
+          if (seats[p] >= eligibleByParty[p].length) return; // 名簿上限に達した政党は除外
+          var v = partyVotes[p] / (seats[p] + 1);
+          if (v > bestVal) { bestVal = v; best = p; }
+        });
+        if (best === null || bestVal <= 0) break;
+        seats[best]++;
+      }
+      // 名簿から当選者を確定（配分議席数は上限以内なので当選者数と一致する）
+      var partyResults = {};
+      Object.keys(lists).forEach(function (party) {
+        var eligible = eligibleByParty[party];
         var winners = eligible.slice(0, seats[party] || 0);
         winners.forEach(function (e) {
           prWinners[e.candidateId] = { block: b.id, party: party, entry: e };
@@ -500,7 +511,8 @@
           votesShare: partyVotes[party],
           seats: seats[party] || 0,
           winners: winners,
-          eligible: eligible
+          eligible: eligible,
+          cap: eligible.length
         };
       });
       blockResults.push({ block: b, partyResults: partyResults });

@@ -26,6 +26,8 @@ const expectedColors = {
 };
 check("政党カラー統一",
   engine.DISPLAY_GROUPS.every((g) => g.color === expectedColors[g.id]));
+check("政党カラー背景の文字色は全て白",
+  engine.DISPLAY_GROUPS.every((g) => g.text === "#fff"));
 check("日本維新の会の表示名",
   engine.DISPLAY_GROUPS.find((g) => g.id === "ishin").name === "日本維新の会");
 

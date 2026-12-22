@@ -123,7 +123,7 @@
     result.blockResults.forEach(function (br) {
       var seats = {};
       Object.keys(br.partyResults).forEach(function (p) {
-        // 配分議席数ではなく実際の当選者数で加算する（名簿不足で欠員が出る場合に備える）
+        // 当選者数で加算する（名簿上限付き配分のため配分議席数と一致する）
         var n = br.partyResults[p].winners.length;
         if (n > 0) seats[groupOf(p)] = (seats[groupOf(p)] || 0) + n;
       });
@@ -274,7 +274,7 @@
           cells.push({ name: e.name, candidateId: e.candidateId, party: pr.party, group: pr.group });
         });
       });
-      // 名簿不足で当選者が定数に満たない分は空席セルで埋める
+      // 全党合計の候補者数が定数に満たない極端な場合のみ、不足分を空席セルで埋める
       while (cells.length < br.block.seats) cells.push(null);
       return {
         block: br.block, seats: br.block.seats, cells: cells,
