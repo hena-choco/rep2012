@@ -12,23 +12,38 @@
  *   1.00 を基準に、現職(前)+0.08 / 元職(元)+0.04、当選回数×0.01 (上限10回)、
  *   地方経験タグ数×0.02 (上限3)、推薦支持あり+0.05、
  *   略歴に「大臣」「首相」を含む場合+0.06。
+ *
+ * 解散前の内閣布陣の補正（cabinetFactors / 閣僚本人の選挙区補正）:
+ *   閣僚の能力値 ministerAbility は 40 を基礎に、当選回数×2 (上限10回)、
+ *   地方経験タグ数×2 (上限3)、閣僚級経験（略歴に大臣・首相・長官・委員長）+8、
+ *   推薦支持+2 で算出し 90 を上限とする（明示 ability があればそれを使う）。
+ *   政党への補正 = 1 + 0.25 × ((自党閣僚の平均能力値 − 基準能力値) ÷ 50)
+ *     × √(自党閣僚数 ÷ 史実閣僚総数19)。閣僚を総入れ替えしても補正は概ね
+ *     ±20% の範囲に収まる。
+ *   基準能力値は、史実内閣に閣僚がいた政党はその政党の史実閣僚の平均能力値、
+ *   いなかった政党は史実内閣全体の平均能力値。
+ *   閣僚本人の選挙区補正 = (1 + 0.0008×(能力値−50)) を、史実閣僚については
+ *   史実時点の同係数で割る。したがってデフォルトの史実内閣（野田第3次改造内閣、
+ *   解散時点の布陣）では全補正がちょうど 1.0 になり史実再現を壊さず、
+ *   布陣を変更した分だけ結果が動く。
  */
 (function (global) {
   "use strict";
 
+  // 政党カラーは指定色に統一（text はタグ文字色。明るい色には濃色を使う）
   var DISPLAY_GROUPS = [
-    { id: "ldp", name: "自民党", color: "#c0392b" },
-    { id: "dpj", name: "民主党", color: "#2471a3" },
-    { id: "ishin", name: "維新の会", color: "#1e8449" },
-    { id: "komei", name: "公明党", color: "#e67e22" },
-    { id: "your", name: "みんなの党", color: "#8e44ad" },
-    { id: "mirai", name: "日本未来の党", color: "#16a085" },
-    { id: "sdp", name: "社民党", color: "#d6336c" },
-    { id: "jcp", name: "共産党", color: "#922b21" },
-    { id: "daichi", name: "新党大地", color: "#7d6608" },
-    { id: "pnp", name: "国民新党", color: "#5d6d7e" },
-    { id: "shoha", name: "諸派", color: "#a6acaf" },
-    { id: "ind", name: "無所属", color: "#616a6b" }
+    { id: "ldp", name: "自民党", color: "#D32F2F", text: "#ffffff" },
+    { id: "dpj", name: "民主党", color: "#1976D2", text: "#ffffff" },
+    { id: "ishin", name: "日本維新の会", color: "#8BC34A", text: "#1c2833" },
+    { id: "komei", name: "公明党", color: "#F06292", text: "#1c2833" },
+    { id: "your", name: "みんなの党", color: "#80B745", text: "#1c2833" },
+    { id: "mirai", name: "日本未来の党", color: "#49A25A", text: "#ffffff" },
+    { id: "jcp", name: "共産党", color: "#7957DA", text: "#ffffff" },
+    { id: "sdp", name: "社民党", color: "#4FC3F7", text: "#1c2833" },
+    { id: "daichi", name: "新党大地", color: "#2E7D32", text: "#ffffff" },
+    { id: "pnp", name: "国民新党", color: "#D08C3F", text: "#1c2833" },
+    { id: "shoha", name: "諸派", color: "#757575", text: "#ffffff" },
+    { id: "ind", name: "無所属", color: "#BDBDBD", text: "#1c2833" }
   ];
   // 政党コード -> 表示区分
   var PARTY_TO_GROUP = {
@@ -51,6 +66,159 @@
     return c;
   }
 
+  // 野田第3次改造内閣（2012年10月1日発足）の解散時点（2012年11月16日）の布陣。
+  // 法務大臣は田中慶秋が10月23日に辞任し、滝実が10月24日に就任したため滝実とする。
+  // 森本敏（防衛大臣）は民間人。参議院議員の閣僚は houseWins に参院当選回数等の
+  // 換算値を入れ、能力値算出の入力とする（推計を含む。README参照）。
+  var HISTORICAL_CABINET = [
+    { post: "内閣総理大臣", name: "野田佳彦", group: "dpj", candidateId: "chiba-4-1" },
+    { post: "副総理・内閣府特命担当大臣（行政刷新）", name: "岡田克也", group: "dpj", candidateId: "mie-3-1" },
+    { post: "総務大臣・内閣府特命担当大臣（沖縄及び北方対策）", name: "樽床伸二", group: "dpj", candidateId: "osaka-12-3" },
+    { post: "法務大臣", name: "滝実", group: "dpj", houseWins: 6, career: "法務大臣〈元〉衆院議員" },
+    { post: "外務大臣", name: "玄葉光一郎", group: "dpj", candidateId: "fukushima-3-1" },
+    { post: "財務大臣", name: "城島光力", group: "dpj", candidateId: "kanagawa-10-2" },
+    { post: "文部科学大臣", name: "田中真紀子", group: "dpj", candidateId: "niigata-5-2" },
+    { post: "厚生労働大臣", name: "三井辨雄", group: "dpj", candidateId: "hokkaido-2-2" },
+    { post: "農林水産大臣", name: "郡司彰", group: "dpj", houseWins: 3, career: "農林水産大臣・参議院議員" },
+    { post: "経済産業大臣", name: "枝野幸男", group: "dpj", candidateId: "saitama-5-1" },
+    { post: "国土交通大臣", name: "羽田雄一郎", group: "dpj", houseWins: 3, career: "国土交通大臣・参議院議員" },
+    { post: "環境大臣", name: "長浜博行", group: "dpj", houseWins: 5, career: "環境大臣〈元〉内閣官房副長官・衆院議員・参議院議員" },
+    { post: "防衛大臣", name: "森本敏", group: "ind", houseWins: 0, career: "防衛大臣（民間人）・防衛大学校教授" },
+    { post: "内閣官房長官", name: "藤村修", group: "dpj", candidateId: "osaka-7-3" },
+    { post: "復興大臣", name: "平野達男", group: "dpj", houseWins: 2, career: "復興大臣・参議院議員" },
+    { post: "国家公安委員会委員長・内閣府特命担当大臣（消費者）", name: "小平忠正", group: "dpj", candidateId: "hokkaido-10-2" },
+    { post: "内閣府特命担当大臣（金融・新しい公共・少子化対策・男女共同参画）", name: "中塚一宏", group: "dpj", candidateId: "kanagawa-12-3" },
+    { post: "内閣府特命担当大臣（経済財政政策・科学技術政策）・国家戦略担当大臣", name: "前原誠司", group: "dpj", candidateId: "kyoto-2-1" },
+    { post: "内閣府特命担当大臣（防災）・郵政民営化担当大臣", name: "下地幹郎", group: "pnp", candidateId: "okinawa-1-2" }
+  ];
+
+  // 閣僚の能力値（経験・能力のモデル化）。entry は
+  // {name, group, candidateId?, houseWins?, career?, localExperience?, ability?}
+  function ministerAbility(entry, profiles) {
+    if (!entry) return 50;
+    if (typeof entry.ability === "number") return entry.ability;
+    var p = (entry.candidateId && profiles && profiles[entry.candidateId]) || null;
+    var wins = typeof entry.houseWins === "number" ? entry.houseWins
+      : p && typeof p.houseWins === "number" ? p.houseWins : 0;
+    var local = entry.localExperience ? entry.localExperience.length
+      : p && p.localExperience ? p.localExperience.length : 0;
+    var career = entry.career || (p && p.career) || "";
+    var a = 40 + Math.min(wins, 10) * 2 + Math.min(local, 3) * 2;
+    if (/(大臣|首相|長官|委員長)/.test(career)) a += 8;
+    if (p && p.recommendation) a += 2;
+    return Math.min(a, 90);
+  }
+
+  // 内閣布陣から政党別補正係数を算出する。史実内閣では全政党 1.0 になる。
+  function cabinetFactors(lineup, profiles) {
+    var histByGroup = {}, histSum = 0;
+    HISTORICAL_CABINET.forEach(function (e) {
+      var a = ministerAbility(e, profiles);
+      histSum += a;
+      (histByGroup[e.group] = histByGroup[e.group] || []).push(a);
+    });
+    var reference = histSum / HISTORICAL_CABINET.length;
+    var baseline = {};
+    DISPLAY_GROUPS.forEach(function (g) {
+      var arr = histByGroup[g.id];
+      baseline[g.id] = arr ? arr.reduce(function (x, y) { return x + y; }, 0) / arr.length
+                           : reference;
+    });
+    var deviation = {}, counts = {};
+    DISPLAY_GROUPS.forEach(function (g) { deviation[g.id] = 0; counts[g.id] = 0; });
+    (lineup || []).forEach(function (e) {
+      if (!e || !e.name) return;
+      var g = e.group || "ind";
+      if (typeof deviation[g] !== "number") { deviation[g] = 0; counts[g] = 0; }
+      deviation[g] += ministerAbility(e, profiles) - (baseline[g] || reference);
+      counts[g]++;
+    });
+    var factors = {};
+    DISPLAY_GROUPS.forEach(function (g) {
+      var n = counts[g.id] || 0;
+      factors[g.id] = n === 0 ? 1
+        : 1 + 0.25 * ((deviation[g.id] / n) / 50) * Math.sqrt(n / HISTORICAL_CABINET.length);
+    });
+    return { factors: factors, baseline: baseline, reference: reference, deviation: deviation };
+  }
+
+  // 閣僚本人の選挙区補正。史実閣僚が史実どおり在任していれば 1.0。
+  function ministerDistrictFactors(lineup, profiles) {
+    var hist = {};
+    HISTORICAL_CABINET.forEach(function (e) {
+      if (e.candidateId) hist[e.candidateId] = 1 + 0.0008 * (ministerAbility(e, profiles) - 50);
+    });
+    var current = {};
+    (lineup || []).forEach(function (e) {
+      if (e && e.candidateId)
+        current[e.candidateId] = 1 + 0.0008 * (ministerAbility(e, profiles) - 50);
+    });
+    var out = {};
+    Object.keys(hist).forEach(function (id) { out[id] = (current[id] || 1) / hist[id]; });
+    Object.keys(current).forEach(function (id) {
+      if (!(id in out)) out[id] = current[id];
+    });
+    return out;
+  }
+
+  /**
+   * 首班指名選挙の計算。
+   * houseTally / senateTally: {groupId: 議席数}
+   * votes: {groupId: 投票先候補者名}（第1回投票）
+   * runoffVotes: {groupId: 投票先候補者名}（決選投票。省略時は第1回と同じで、
+   *   脱落候補へ投票した政党は棄権として扱う）
+   * 過半数は衆議院241・参議院122。過半数に届かなければ上位2名の決選投票で
+   * 相対多数により決める。両院で結果が異なれば憲法の規定により衆議院の議決が優先する。
+   * 戻り値: {house: {round1, runoff, winner, decisiveRound},
+   *          senate: 同様, winner, nominatingParties}
+   * nominatingParties は、衆議院の決定的な投票で勝者を指名した政党（組閣の母体）。
+   */
+  function pmElection(houseTally, senateTally, votes, runoffVotes) {
+    function count(tally, voteMap, allowed) {
+      var totals = {};
+      Object.keys(tally || {}).forEach(function (g) {
+        var cand = voteMap && voteMap[g];
+        if (!cand || !(tally[g] > 0)) return;
+        if (allowed && allowed.indexOf(cand) < 0) return; // 脱落候補への投票は棄権
+        totals[cand] = (totals[cand] || 0) + tally[g];
+      });
+      return totals;
+    }
+    function topTwo(totals) {
+      return Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; }).slice(0, 2);
+    }
+    function runHouse(tally, majority) {
+      var round1 = count(tally, votes, null);
+      var ranked = topTwo(round1);
+      if (ranked.length && round1[ranked[0]] >= majority) {
+        return { round1: round1, runoff: null, winner: ranked[0], decisiveRound: 1 };
+      }
+      if (ranked.length < 2) {
+        return { round1: round1, runoff: null, winner: ranked[0] || null, decisiveRound: 1 };
+      }
+      var runoffMap = {};
+      Object.keys(tally || {}).forEach(function (g) {
+        runoffMap[g] = (runoffVotes && runoffVotes[g]) || (votes && votes[g]);
+      });
+      var runoff = count(tally, runoffMap, ranked);
+      var winner = (runoff[ranked[0]] || 0) >= (runoff[ranked[1]] || 0) ? ranked[0] : ranked[1];
+      return { round1: round1, runoff: runoff, winner: winner, decisiveRound: 2, finalists: ranked };
+    }
+    var house = runHouse(houseTally, 241);
+    var senate = runHouse(senateTally, 122);
+    var winner = house.winner; // 衆議院の優越
+    var decisiveVotes = {};
+    Object.keys(houseTally || {}).forEach(function (g) {
+      decisiveVotes[g] = house.decisiveRound === 2
+        ? ((runoffVotes && runoffVotes[g]) || (votes && votes[g]))
+        : (votes && votes[g]);
+    });
+    var nominatingParties = Object.keys(houseTally || {}).filter(function (g) {
+      return houseTally[g] > 0 && decisiveVotes && decisiveVotes[g] === winner;
+    });
+    return { house: house, senate: senate, winner: winner, nominatingParties: nominatingParties };
+  }
+
   /**
    * state: {
    *   supportFactors: {groupId: 変化率}  // 1.0 = 基準（史実）
@@ -61,6 +229,8 @@
    *                                        // 新規擁立（dual=trueで比例重複にも追加）
    *   prDisabled: {candidateId: true}     // 比例名簿の無効化（小選挙区出馬とは別）
    *   prOrder: {"blockId|partyCode": [candidateId,...]} // 比例名簿の並び順（順位変更）
+   *   cabinetLineup: [{post,name,group,candidateId?,...}] // 解散前の内閣布陣
+   *                                        // 省略時は史実内閣（補正なしと等価）
    * }
    * data: {constituencies, proportionalLists, blocks, profiles}
    */
@@ -74,10 +244,14 @@
     var prDisabled = state.prDisabled || {};
     var prOrder = state.prOrder || {};
     var profiles = data.profiles || {};
+    var cabinetLineup = state.cabinetLineup || HISTORICAL_CABINET;
+    var cabFactors = cabinetFactors(cabinetLineup, profiles).factors;
+    var ministerFactors = ministerDistrictFactors(cabinetLineup, profiles);
 
     function factor(party) {
       var g = PARTY_TO_GROUP[party] || "shoha";
-      return typeof factors[g] === "number" ? factors[g] : 1.0;
+      var f = typeof factors[g] === "number" ? factors[g] : 1.0;
+      return f * (typeof cabFactors[g] === "number" ? cabFactors[g] : 1.0);
     }
 
     var blockById = {};
@@ -146,7 +320,8 @@
           var blk = blockById[d.proportionalBlock];
           base = blk && blk.baseShares[c.party] ? blk.baseShares[c.party] : 1.0;
         }
-        var share = base * correction(c, profiles[c.id]) * factor(c.party);
+        var share = base * correction(c, profiles[c.id]) * factor(c.party) *
+          (typeof ministerFactors[c.id] === "number" ? ministerFactors[c.id] : 1.0);
         return { candidate: c, share: share };
       });
       rows.sort(function (a, b) { return b.share - a.share; });
@@ -256,14 +431,20 @@
       blockResults: blockResults,
       candResult: candResult,
       prWinners: prWinners,
-      tally: tally
+      tally: tally,
+      cabinetFactors: cabFactors
     };
   }
 
   var api = {
     DISPLAY_GROUPS: DISPLAY_GROUPS,
     PARTY_TO_GROUP: PARTY_TO_GROUP,
+    HISTORICAL_CABINET: HISTORICAL_CABINET,
     correction: correction,
+    ministerAbility: ministerAbility,
+    cabinetFactors: cabinetFactors,
+    ministerDistrictFactors: ministerDistrictFactors,
+    pmElection: pmElection,
     simulate: simulate
   };
   global.SimEngine = api;

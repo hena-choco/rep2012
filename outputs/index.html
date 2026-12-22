@@ -11,43 +11,42 @@
   <h1>衆議院議員選挙シミュレーター2012</h1>
   <p class="subtitle">第46回衆議院議員総選挙（2012年12月16日）シミュレーター</p>
   <nav id="tabs">
-    <button data-screen="title" class="active">政党選択</button>
-    <button data-screen="support">支持率</button>
+    <button data-screen="cabinet-pre" class="active">内閣編成</button>
     <button data-screen="candidates">候補者調整</button>
     <button data-screen="prlists">比例名簿</button>
+    <button data-screen="support">支持率</button>
     <button data-screen="members">議員データ</button>
     <button data-screen="counting">開票速報</button>
     <button data-screen="results">開票結果</button>
-    <button data-screen="cabinet">連立・組閣</button>
+    <button data-screen="pm">首班指名・組閣</button>
   </nav>
 </header>
 
 <main>
-  <!-- 政党選択 -->
-  <section id="screen-title" class="screen active">
-    <p>操作する政党を選んでください。何も変更しなければ、史実どおりの結果（自民294・民主57・維新54・公明31…）になります。
-       支持率スライダーや候補者調整で、理想の選挙状況を作って開票できます。</p>
-    <div id="party-grid"></div>
-    <p id="selected-party-note"></p>
+  <!-- 内閣編成（解散前・最初に行う） -->
+  <section id="screen-cabinet-pre" class="screen active">
+    <h2>内閣編成（解散前）</h2>
+    <p>まず解散前の内閣を編成します。デフォルトは史実の野田第3次改造内閣
+       （解散時点の布陣。法務大臣は田中慶秋の辞任を受けて就任した滝実）です。
+       閣僚は解散前の衆議院議員479人・参議院議員242人（＋民間人の森本敏）から
+       自由に選べます。連立の組み合わせも布陣で表現できます。</p>
+    <p>閣僚の経験・能力は選挙結果に影響します。能力値は当選回数・地方経験・
+       閣僚級経験・推薦支持から算出し、布陣の平均能力が史実内閣を上回れば
+       その政党の得票にプラス、下回ればマイナスの補正が掛かります。
+       閣僚本人の選挙区にも補正が掛かります。史実どおりの布陣では補正は
+       ちょうど1.0で、結果は史実どおり（自民294・民主57・日本維新の会54・公明31…）になります。</p>
+    <div id="cabinet-effect"></div>
+    <div id="pre-cabinet"></div>
     <h3>設定の保存・共有</h3>
-    <p>支持率・候補者調整・比例名簿編集・連立・組閣の設定はブラウザに自動保存されます。
-       JSONファイルとして書き出して共有したり、読み込んで再現したりもできます。</p>
+    <p>内閣布陣・支持率・候補者調整・比例名簿編集・首班指名・組閣の設定は
+       ブラウザに自動保存されます。JSONファイルとして書き出して共有したり、
+       読み込んで再現したりもできます。</p>
     <div class="toolbar">
       <button id="export-settings">設定を書き出す（JSON）</button>
       <label class="file-label">設定を読み込む <input id="import-settings" type="file" accept="application/json"></label>
       <button id="reset-all">すべての設定をリセット</button>
       <span id="settings-note"></span>
     </div>
-  </section>
-
-  <!-- 支持率スライダー -->
-  <section id="screen-support" class="screen">
-    <h2>政党支持率</h2>
-    <p>初期値は当時の政党支持率（NHK、2012年12月上旬報道。支持なし36.0%）です。
-       基準点は史実の比例得票率に校正済みで、スライダーは基準支持率からの変化率として得票率に掛かります。
-       NHK調査に数値がない政党は、史実比例得票率を基準値として表示しています。</p>
-    <div id="sliders"></div>
-    <button id="reset-support">支持率を初期値に戻す</button>
   </section>
 
   <!-- 候補者調整 -->
@@ -84,7 +83,7 @@
   <!-- 比例名簿編集 -->
   <section id="screen-prlists" class="screen">
     <h2>比例名簿編集</h2>
-    <p>操作政党にかかわらず、全ブロック・全政党の比例名簿を編集できます。
+    <p>全ブロック・全政党の比例名簿を編集できます。
        スイッチで名簿の有効／無効を切り替え、↑↓ボタンや順位入力で名簿順位を変更できます。
        同順位の重複候補は惜敗率順に繰り上がります。名簿を無効化しても小選挙区への出馬はそのままです
        （小選挙区の出馬／不出馬は「候補者調整」で切り替えます）。</p>
@@ -96,6 +95,16 @@
       <span id="pr-note"></span>
     </div>
     <div id="pr-list"></div>
+  </section>
+
+  <!-- 支持率スライダー -->
+  <section id="screen-support" class="screen">
+    <h2>政党支持率</h2>
+    <p>初期値は当時の政党支持率（NHK、2012年12月上旬報道。支持なし36.0%）です。
+       基準点は史実の比例得票率に校正済みで、スライダーは基準支持率からの変化率として得票率に掛かります。
+       NHK調査に数値がない政党は、史実比例得票率を基準値として表示しています。</p>
+    <div id="sliders"></div>
+    <button id="reset-support">支持率を初期値に戻す</button>
   </section>
 
   <!-- 議員データ参照 -->
@@ -141,7 +150,7 @@
     <div id="ticker"><span id="ticker-label">速報</span><span id="ticker-text">開票開始を押してください</span></div>
     <div class="counting-layout">
       <div class="counting-main">
-        <h3>選挙区マップ（都道府県タイル内の小セル＝小選挙区）</h3>
+        <h3>選挙区マップ（都道府県別・北海道から沖縄まで）</h3>
         <div id="counting-map"></div>
         <div id="counting-legend"></div>
       </div>
@@ -171,15 +180,15 @@
     <div id="district-results"></div>
   </section>
 
-  <!-- 内閣編成・連立・首相指名・組閣 -->
-  <section id="screen-cabinet" class="screen">
-    <h2>連立協議・首相指名・組閣</h2>
-    <p>解散前の内閣編成（どの政党でも自由に編成可能）と、開票後の連立協議・首相指名・組閣です。
-       連立のデフォルトは民主党＋国民新党。首相指名は各党が自党候補へ投票し、連立は最大政党の候補に
-       集約する前提で衆参両院の票数を計算します。閣僚は連立内の衆参議員から選べ、
-       内閣府特命担当大臣は自由に創設できます。</p>
-    <div id="pre-cabinet"></div>
-    <div id="coalition"></div>
+  <!-- 首班指名・組閣（開票後） -->
+  <section id="screen-pm" class="screen">
+    <h2>首班指名選挙・組閣（開票後）</h2>
+    <p>開票結果に基づき、政党ごとにどの候補者へ投票するかを選択して首班指名選挙を
+       行います（デフォルトは各党が自党候補へ投票）。過半数は衆議院241票・参議院122票で、
+       届かなければ上位2名の決選投票（相対多数）になります。両院で結果が異なれば
+       憲法の規定により衆議院の議決が優先します。</p>
+    <p>組閣は、衆議院で勝者を指名した政党（複数可）の当選議員と、その政党の
+       参議院議員から行います。</p>
     <div id="pm-vote"></div>
     <div id="cabinet-posts"></div>
   </section>

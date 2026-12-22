@@ -17,7 +17,7 @@
   var NOTABLE = {
     "野田佳彦": "首相",
     "安倍晋三": "自民党総裁",
-    "石原慎太郎": "維新の会代表",
+    "石原慎太郎": "日本維新の会代表",
     "山口那津男": "公明党代表",
     "渡辺喜美": "みんなの党代表",
     "志位和夫": "共産党委員長",
@@ -211,9 +211,9 @@
         once("dpj-under100", ev, "民主党、100議席に届かず");
       // 野党第一党争い（民主 vs 維新）が数学的に決着した時点
       if (cum.dpj > cum.ishin + remaining)
-        once("opp-dpj", ev, "民主党、維新の会を上回り野党第一党が確実に");
+        once("opp-dpj", ev, "民主党、日本維新の会を上回り野党第一党が確実に");
       if (cum.ishin > cum.dpj + remaining)
-        once("opp-ishin", ev, "維新の会、民主党を上回り野党第一党が確実に");
+        once("opp-ishin", ev, "日本維新の会、民主党を上回り野党第一党が確実に");
       // 定期の情勢テロップ（約45分ごと）
       var next = events[idx + 1];
       if (Math.floor(ev.minute / 45) !== Math.floor((next ? next.minute : ev.minute + 45) / 45) && remaining > 0) {

@@ -12,11 +12,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 20px; }
 .hidden { display: none !important; }
 button { cursor: pointer; }
 
-#party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
-.party-card { border: 3px solid #ccc; border-radius: 8px; padding: 14px; background: #fff; text-align: center; font-size: 16px; font-weight: bold; }
-.party-card.selected { border-color: #1a5276; box-shadow: 0 0 0 2px #aed6f1; }
-.party-card .swatch { display: block; height: 10px; border-radius: 4px; margin-bottom: 8px; }
-
 .slider-row { display: grid; grid-template-columns: 130px 1fr 170px; align-items: center; gap: 12px; background: #fff; padding: 8px 14px; margin-bottom: 6px; border-radius: 6px; }
 .slider-row .name { font-weight: bold; }
 .slider-row .val { font-variant-numeric: tabular-nums; font-size: 13px; }
@@ -31,7 +26,7 @@ input[type=range] { width: 100%; }
 .cand-row { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 14px; flex-wrap: wrap; }
 .cand-row.withdrawn { opacity: .4; text-decoration: line-through; }
 .cand-name { background: none; border: none; font-size: 14px; font-weight: bold; color: #1a5276; padding: 0; }
-.party-tag { color: #fff; border-radius: 3px; padding: 1px 7px; font-size: 12px; }
+.party-tag { border-radius: 3px; padding: 1px 7px; font-size: 12px; }
 .cand-row .meta { color: #616a6b; font-size: 12px; }
 .cand-row .ops { margin-left: auto; display: flex; gap: 4px; }
 .cand-row .ops button { font-size: 12px; padding: 2px 8px; }
@@ -64,13 +59,24 @@ select.cabinet-select { min-width: 220px; padding: 4px; }
 @keyframes ticker-flash { from { background: #7d6608; } to { background: transparent; } }
 .counting-layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
 @media (max-width: 860px) { .counting-layout { grid-template-columns: 1fr; } }
-#counting-map svg { width: 100%; height: auto; background: #fff; border-radius: 8px; }
-#counting-map .pref-label { font-size: 9px; fill: #616a6b; }
-#counting-map .district-cell { stroke: #fff; stroke-width: 0.6; }
-#counting-map .district-cell.uncalled { fill: #d5dbdb; }
-#counting-map .district-cell.just-called { stroke: #1c2833; stroke-width: 1.6; }
+#counting-map { background: #fff; border-radius: 8px; padding: 10px 12px; }
+.pref-row { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: start;
+  padding: 5px 0; border-bottom: 1px solid #eaeded; }
+.pref-row:last-child { border-bottom: none; }
+.pref-head { font-weight: bold; font-size: 13px; padding-top: 4px; white-space: nowrap; }
+.pref-count { display: block; font-weight: normal; font-size: 11px; color: #616a6b; }
+.pref-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.district-cell { width: 64px; min-height: 40px; border: 1px solid #bdc3c7; border-radius: 5px;
+  background: #eceff1; color: #616a6b; cursor: pointer; padding: 2px 3px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.district-cell .cell-num { font-size: 13px; font-weight: bold; line-height: 1.1; }
+.district-cell .cell-name { font-size: 10px; line-height: 1.15; word-break: break-all; }
+.district-cell.uncalled { background: #eceff1; }
+.district-cell.just-called { outline: 3px solid #1c2833; outline-offset: 1px; }
 #counting-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12px; }
 #counting-legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#counting-legend .uncalled-swatch { background: #eceff1; border: 1px solid #bdc3c7; }
+.minister-input { min-width: 200px; padding: 5px 8px; font-size: 14px; }
 #counting-board table { margin-bottom: 8px; }
 #counting-recent, #ticker-log { list-style: none; margin: 0 0 16px; padding: 0; font-size: 13px; }
 #counting-recent li, #ticker-log li { background: #fff; border-radius: 4px; padding: 5px 9px; margin-bottom: 4px; }
