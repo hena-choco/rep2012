@@ -1,0 +1,833 @@
+[
+  {
+    "id": "hokkaido",
+    "name": "北海道",
+    "seats": 8,
+    "totalVotes": 2618464,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 692304,
+        "share": 26.439,
+        "seats": 3
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 477356,
+        "share": 18.23,
+        "seats": 2
+      },
+      "daichi": {
+        "partyName": "新党大地",
+        "votes": 346848,
+        "share": 13.246,
+        "seats": 1
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 333760,
+        "share": 12.746,
+        "seats": 1
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 289011,
+        "share": 11.037,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 182968,
+        "share": 6.988,
+        "seats": 0
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 155522,
+        "share": 5.939,
+        "seats": 0
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 81838,
+        "share": 3.125,
+        "seats": 0
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 48351,
+        "share": 1.847,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 10506,
+        "share": 0.401,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "sdp": 1.847,
+      "dpj": 18.23,
+      "ldp": 26.439,
+      "jcp": 6.988,
+      "ishin": 12.746,
+      "komei": 11.037,
+      "your": 5.939,
+      "hrp": 0.401,
+      "daichi": 13.246,
+      "mirai": 3.125
+    }
+  },
+  {
+    "id": "tohoku",
+    "name": "東北",
+    "seats": 14,
+    "totalVotes": 4338497,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1238716,
+        "share": 28.552,
+        "seats": 5
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 805709,
+        "share": 18.571,
+        "seats": 3
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 725006,
+        "share": 16.711,
+        "seats": 2
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 398131,
+        "share": 9.177,
+        "seats": 1
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 391216,
+        "share": 9.017,
+        "seats": 1
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 306102,
+        "share": 7.055,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 256838,
+        "share": 5.92,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 160367,
+        "share": 3.696,
+        "seats": 0
+      },
+      "kaikaku": {
+        "partyName": "新党改革",
+        "votes": 41587,
+        "share": 0.959,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 14825,
+        "share": 0.342,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "sdp": 3.696,
+      "komei": 9.177,
+      "hrp": 0.342,
+      "your": 7.055,
+      "ldp": 28.552,
+      "dpj": 18.571,
+      "jcp": 5.92,
+      "kaikaku": 0.959,
+      "ishin": 16.711,
+      "mirai": 9.017
+    }
+  },
+  {
+    "id": "north-kanto",
+    "name": "北関東",
+    "seats": 20,
+    "totalVotes": 6467350,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1820116,
+        "share": 28.143,
+        "seats": 6
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 1169781,
+        "share": 18.087,
+        "seats": 4
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 976922,
+        "share": 15.105,
+        "seats": 3
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 820358,
+        "share": 12.685,
+        "seats": 3
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 787462,
+        "share": 12.176,
+        "seats": 2
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 387625,
+        "share": 5.994,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 367245,
+        "share": 5.678,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 118046,
+        "share": 1.825,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 19795,
+        "share": 0.306,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "ishin": 18.087,
+      "komei": 12.685,
+      "your": 12.176,
+      "sdp": 1.825,
+      "hrp": 0.306,
+      "ldp": 28.143,
+      "dpj": 15.105,
+      "jcp": 5.678,
+      "mirai": 5.994
+    }
+  },
+  {
+    "id": "south-kanto",
+    "name": "南関東",
+    "seats": 22,
+    "totalVotes": 7641968,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 2020043,
+        "share": 26.434,
+        "seats": 6
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 1443270,
+        "share": 18.886,
+        "seats": 5
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 1323048,
+        "share": 17.313,
+        "seats": 4
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 951294,
+        "share": 12.448,
+        "seats": 3
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 810936,
+        "share": 10.612,
+        "seats": 2
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 477309,
+        "share": 6.246,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 447890,
+        "share": 5.861,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 147191,
+        "share": 1.926,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 20987,
+        "share": 0.275,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "komei": 10.612,
+      "jcp": 5.861,
+      "hrp": 0.275,
+      "your": 12.448,
+      "ldp": 26.434,
+      "ishin": 18.886,
+      "sdp": 1.926,
+      "dpj": 17.313,
+      "mirai": 6.246
+    }
+  },
+  {
+    "id": "tokyo",
+    "name": "東京",
+    "seats": 17,
+    "totalVotes": 6537607,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1626057,
+        "share": 24.872,
+        "seats": 5
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 1298309,
+        "share": 19.859,
+        "seats": 3
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 1008011,
+        "share": 15.419,
+        "seats": 3
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 762730,
+        "share": 11.667,
+        "seats": 2
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 662743,
+        "share": 10.137,
+        "seats": 2
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 484365,
+        "share": 7.409,
+        "seats": 1
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 448689,
+        "share": 6.863,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 136889,
+        "share": 2.094,
+        "seats": 0
+      },
+      "kaikaku": {
+        "partyName": "新党改革",
+        "votes": 93194,
+        "share": 1.426,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 16620,
+        "share": 0.254,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "komei": 10.137,
+      "jcp": 7.409,
+      "dpj": 15.419,
+      "sdp": 2.094,
+      "ishin": 19.859,
+      "kaikaku": 1.426,
+      "your": 11.667,
+      "ldp": 24.872,
+      "hrp": 0.254,
+      "mirai": 6.863
+    }
+  },
+  {
+    "id": "hokuriku-shinetsu",
+    "name": "北陸信越",
+    "seats": 11,
+    "totalVotes": 3667120,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1162095,
+        "share": 31.69,
+        "seats": 4
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 707497,
+        "share": 19.293,
+        "seats": 3
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 682159,
+        "share": 18.602,
+        "seats": 2
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 307138,
+        "share": 8.375,
+        "seats": 1
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 275399,
+        "share": 7.51,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 210219,
+        "share": 5.733,
+        "seats": 0
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 178403,
+        "share": 4.865,
+        "seats": 0
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 128443,
+        "share": 3.503,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 15767,
+        "share": 0.43,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "sdp": 3.503,
+      "ishin": 19.293,
+      "dpj": 18.602,
+      "your": 7.51,
+      "hrp": 0.43,
+      "komei": 8.375,
+      "jcp": 5.733,
+      "ldp": 31.69,
+      "mirai": 4.865
+    }
+  },
+  {
+    "id": "tokai",
+    "name": "東海",
+    "seats": 21,
+    "totalVotes": 7132607,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1966007,
+        "share": 27.564,
+        "seats": 7
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 1356970,
+        "share": 19.025,
+        "seats": 4
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 1321402,
+        "share": 18.526,
+        "seats": 4
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 779577,
+        "share": 10.93,
+        "seats": 2
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 644087,
+        "share": 9.03,
+        "seats": 2
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 511048,
+        "share": 7.165,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 387461,
+        "share": 5.432,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 136316,
+        "share": 1.911,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 29739,
+        "share": 0.417,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "ishin": 19.025,
+      "your": 9.03,
+      "ldp": 27.564,
+      "hrp": 0.417,
+      "komei": 10.93,
+      "jcp": 5.432,
+      "sdp": 1.911,
+      "dpj": 18.526,
+      "mirai": 7.165
+    }
+  },
+  {
+    "id": "kinki",
+    "name": "近畿",
+    "seats": 29,
+    "totalVotes": 9748954,
+    "parties": {
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 2999020,
+        "share": 30.762,
+        "seats": 10
+      },
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 2326005,
+        "share": 23.859,
+        "seats": 7
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 1234345,
+        "share": 12.661,
+        "seats": 4
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 1173051,
+        "share": 12.033,
+        "seats": 3
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 732976,
+        "share": 7.519,
+        "seats": 2
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 635381,
+        "share": 6.517,
+        "seats": 2
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 481603,
+        "share": 4.94,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 133064,
+        "share": 1.365,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 33509,
+        "share": 0.344,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "ldp": 23.859,
+      "komei": 12.661,
+      "ishin": 30.762,
+      "dpj": 12.033,
+      "your": 6.517,
+      "jcp": 7.519,
+      "hrp": 0.344,
+      "sdp": 1.365,
+      "mirai": 4.94
+    }
+  },
+  {
+    "id": "chugoku",
+    "name": "中国",
+    "seats": 11,
+    "totalVotes": 3505861,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1210400,
+        "share": 34.525,
+        "seats": 5
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 622226,
+        "share": 17.748,
+        "seats": 2
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 570764,
+        "share": 16.28,
+        "seats": 2
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 493800,
+        "share": 14.085,
+        "seats": 2
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 209627,
+        "share": 5.979,
+        "seats": 0
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 174648,
+        "share": 4.982,
+        "seats": 0
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 141360,
+        "share": 4.032,
+        "seats": 0
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 68653,
+        "share": 1.958,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 14383,
+        "share": 0.41,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "hrp": 0.41,
+      "jcp": 4.982,
+      "dpj": 16.28,
+      "ldp": 34.525,
+      "your": 5.979,
+      "ishin": 17.748,
+      "komei": 14.085,
+      "sdp": 1.958,
+      "mirai": 4.032
+    }
+  },
+  {
+    "id": "shikoku",
+    "name": "四国",
+    "seats": 6,
+    "totalVotes": 1850236,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 567193,
+        "share": 30.655,
+        "seats": 2
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 394393,
+        "share": 21.316,
+        "seats": 2
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 296914,
+        "share": 16.047,
+        "seats": 1
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 276907,
+        "share": 14.966,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 106976,
+        "share": 5.782,
+        "seats": 0
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 93090,
+        "share": 5.031,
+        "seats": 0
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 63830,
+        "share": 3.45,
+        "seats": 0
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 42762,
+        "share": 2.311,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 8171,
+        "share": 0.442,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "jcp": 5.782,
+      "your": 5.031,
+      "dpj": 16.047,
+      "ishin": 21.316,
+      "hrp": 0.442,
+      "sdp": 2.311,
+      "komei": 14.966,
+      "ldp": 30.655,
+      "mirai": 3.45
+    }
+  },
+  {
+    "id": "kyushu",
+    "name": "九州",
+    "seats": 21,
+    "totalVotes": 6671224,
+    "parties": {
+      "ldp": {
+        "partyName": "自由民主党",
+        "votes": 1995521,
+        "share": 29.912,
+        "seats": 7
+      },
+      "ishin": {
+        "partyName": "日本維新の会",
+        "votes": 1211996,
+        "share": 18.168,
+        "seats": 4
+      },
+      "komei": {
+        "partyName": "公明党",
+        "votes": 1043528,
+        "share": 15.642,
+        "seats": 3
+      },
+      "dpj": {
+        "partyName": "民主党",
+        "votes": 993317,
+        "share": 14.89,
+        "seats": 3
+      },
+      "your": {
+        "partyName": "みんなの党",
+        "votes": 424892,
+        "share": 6.369,
+        "seats": 1
+      },
+      "jcp": {
+        "partyName": "日本共産党",
+        "votes": 337573,
+        "share": 5.06,
+        "seats": 1
+      },
+      "sdp": {
+        "partyName": "社会民主党",
+        "votes": 300708,
+        "share": 4.508,
+        "seats": 1
+      },
+      "mirai": {
+        "partyName": "日本未来の党",
+        "votes": 260994,
+        "share": 3.912,
+        "seats": 1
+      },
+      "pnp": {
+        "partyName": "国民新党",
+        "votes": 70847,
+        "share": 1.062,
+        "seats": 0
+      },
+      "hrp": {
+        "partyName": "幸福実現党",
+        "votes": 31848,
+        "share": 0.477,
+        "seats": 0
+      }
+    },
+    "baseShares": {
+      "ishin": 18.168,
+      "jcp": 5.06,
+      "dpj": 14.89,
+      "hrp": 0.477,
+      "pnp": 1.062,
+      "sdp": 4.508,
+      "komei": 15.642,
+      "your": 6.369,
+      "ldp": 29.912,
+      "mirai": 3.912
+    }
+  }
+]

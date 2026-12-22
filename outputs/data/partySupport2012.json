@@ -1,0 +1,662 @@
+{
+  "title": "2012年衆院選 政党支持率・比例投票先とスライダー基準値",
+  "note": "政党支持率（support）と比例投票先（pr_intention）は別概念として区別して記録した。",
+  "displayGroups": {
+    "ldp": "自民党",
+    "dpj": "民主党",
+    "ishin": "維新の会",
+    "komei": "公明党",
+    "your": "みんなの党",
+    "mirai": "日本未来の党",
+    "sdp": "社民党",
+    "jcp": "共産党",
+    "daichi": "新党大地",
+    "pnp": "国民新党",
+    "hrp": "諸派",
+    "kaikaku": "諸派",
+    "nippon": "諸派",
+    "other": "諸派",
+    "ind": "無所属"
+  },
+  "partyNames": {
+    "ldp": "自由民主党",
+    "dpj": "民主党",
+    "ishin": "日本維新の会",
+    "komei": "公明党",
+    "your": "みんなの党",
+    "mirai": "日本未来の党",
+    "sdp": "社会民主党",
+    "jcp": "日本共産党",
+    "daichi": "新党大地",
+    "pnp": "国民新党",
+    "hrp": "幸福実現党",
+    "kaikaku": "新党改革",
+    "nippon": "新党日本",
+    "other": "諸派（その他）",
+    "ind": "無所属"
+  },
+  "polls": [
+    {
+      "id": "nhk-2012-12-early-support",
+      "org": "NHK",
+      "kind": "support",
+      "dates": null,
+      "reported": "2012-12-04頃（実施日は確認できず）",
+      "values": {
+        "ldp": 24.7,
+        "dpj": 17.0,
+        "ishin": 4.1,
+        "komei": 3.8,
+        "jcp": 3.2,
+        "mirai": 1.7,
+        "your": 1.3,
+        "sdp": 0.7
+      },
+      "noParty": 36.0,
+      "undecided": null,
+      "note": "新党大地・国民新党・諸派は未公表。残り約7.5%は未定・その他等とみられるが内訳未確認。",
+      "source": "https://ohjogekki.doorblog.jp/archives/20873769.html",
+      "sourceNote": "NHK報道の転載ブログ。NHK公式ページは確認できず。"
+    },
+    {
+      "id": "nhk-2012-11-09-11-support",
+      "org": "NHK",
+      "kind": "support",
+      "dates": "2012-11-09/11",
+      "reported": "2012-11-12",
+      "values": {
+        "ldp": 25.0,
+        "dpj": 12.7
+      },
+      "noParty": 45.8,
+      "undecided": null,
+      "note": "確認できたのは自民・民主・支持なしのみ。他党は未確認。",
+      "source": "https://archive.org/details/KCSMMHZ_20121112_140000_Newsline_30min",
+      "sourceNote": "NHK World Newsline 2012-11-12放送の書き起こし。"
+    },
+    {
+      "id": "asahi-2012-12-08-09-support",
+      "org": "朝日新聞",
+      "kind": "support",
+      "dates": "2012-12-08/09",
+      "reported": "2012-12-10頃（12/17-18調査の前回値として公表）",
+      "values": {
+        "ldp": 19,
+        "dpj": 13,
+        "ishin": 5,
+        "komei": 3,
+        "your": 2,
+        "mirai": 1,
+        "jcp": 2,
+        "sdp": 0,
+        "pnp": 0,
+        "daichi": 0,
+        "kaikaku": 0,
+        "other": 0
+      },
+      "noParty": 38,
+      "undecided": 17,
+      "note": "整数%表示。小政党は0%と丸められている。",
+      "source": "http://www.asahi.com/senkyo/sousenkyo46/news/TKY201212180562.html",
+      "sourceNote": "朝日新聞「世論調査―質問と回答〈12月17、18日実施〉」の前回値。"
+    },
+    {
+      "id": "mainichi-2012-11-17-18-support",
+      "org": "毎日新聞",
+      "kind": "support",
+      "dates": "2012-11-17/18",
+      "reported": "2012-11-19",
+      "values": {
+        "ldp": 17,
+        "dpj": 11,
+        "ishin": 10
+      },
+      "noParty": null,
+      "undecided": null,
+      "note": "確認できたのは自民・民主・維新のみ。",
+      "source": "https://kitanoyamajirou20120720.hatenablog.com/entry/20121119/1353281302",
+      "sourceNote": "毎日新聞2012-11-19朝刊記事の転載ブログ。毎日公式ページは確認できず。"
+    },
+    {
+      "id": "asahi-2012-12-01-02-pr",
+      "org": "朝日新聞",
+      "kind": "pr_intention",
+      "dates": "2012-12-01/02",
+      "reported": "2012-12-02",
+      "values": {
+        "ldp": 20,
+        "dpj": 15,
+        "ishin": 9,
+        "mirai": 3,
+        "komei": 4,
+        "your": 3,
+        "jcp": 3,
+        "sdp": 1,
+        "daichi": 0,
+        "pnp": 0,
+        "kaikaku": 0,
+        "other": 1
+      },
+      "noParty": null,
+      "undecided": 41,
+      "note": "比例投票先。政党名を読み上げずに聞く方式で新党が低く出やすいと当時指摘された。社民1・大地0・国民新0・改革0・その他1は12/8-9調査の前回値から。",
+      "source": "http://www.asahi.com/senkyo/sousenkyo46/news/TKY201212020405.html",
+      "sourceNote": "朝日新聞公式アーカイブ。"
+    },
+    {
+      "id": "asahi-2012-12-08-09-pr",
+      "org": "朝日新聞",
+      "kind": "pr_intention",
+      "dates": "2012-12-08/09",
+      "reported": "2012-12-10",
+      "values": {
+        "ldp": 22,
+        "dpj": 14,
+        "ishin": 8,
+        "mirai": 2,
+        "komei": 5,
+        "your": 2,
+        "jcp": 4,
+        "sdp": 1,
+        "daichi": 0,
+        "pnp": 0,
+        "kaikaku": 0,
+        "other": 2
+      },
+      "noParty": null,
+      "undecided": 40,
+      "note": "比例投票先。整数%表示。",
+      "source": "https://farmer4.blog.jp/archives/41428.html",
+      "sourceNote": "朝日新聞「質問と回答〈12月8、9日実施〉」の転載ブログ。"
+    },
+    {
+      "id": "kyodo-2012-12-01-02-pr",
+      "org": "共同通信",
+      "kind": "pr_intention",
+      "dates": "2012-12-01/02",
+      "reported": "2012-12-04",
+      "values": {
+        "ldp": 18.4,
+        "ishin": 10.4,
+        "dpj": 9.3,
+        "komei": 4.8,
+        "mirai": 3.5,
+        "jcp": 3.1,
+        "your": 2.9,
+        "sdp": 0.5,
+        "daichi": 0.1,
+        "nippon": 0.0
+      },
+      "noParty": null,
+      "undecided": 41.5,
+      "note": "比例投票先。新党日本は0.0%台と報じられたが正確な値は確認できず0.0と記録。国民新党・新党改革・幸福実現党は未公表。",
+      "source": "https://www.europe-solidaire.org/spip.php?article26769",
+      "sourceNote": "共同通信英文配信の転載。"
+    },
+    {
+      "id": "kyodo-2012-12-08-09-pr",
+      "org": "共同通信",
+      "kind": "pr_intention",
+      "dates": "2012-12-08/09",
+      "reported": "2012-12-10",
+      "values": {
+        "ldp": 21.1,
+        "ishin": 10.6,
+        "dpj": 10.3,
+        "komei": 4.1,
+        "your": 3.9,
+        "jcp": 3.1,
+        "mirai": 2.3,
+        "sdp": 0.9,
+        "daichi": 0.2,
+        "kaikaku": 0.1
+      },
+      "noParty": null,
+      "undecided": null,
+      "note": "比例投票先。未定の割合は確認できず（公表値合計56.6%、残り43.4%が未定・その他等）。国民新党・新党日本・幸福実現党は未公表。",
+      "source": "https://www.thefreelibrary.com/LDP+maintains+lead+in+poll%2c+followed+by+Restoration+Party%2c+DPJ-a0311474710",
+      "sourceNote": "共同通信英文配信（Japan Policy & Politics 2012-12-10）の転載。"
+    },
+    {
+      "id": "yomiuri-2012-12-07-09-pr",
+      "org": "読売新聞",
+      "kind": "pr_intention",
+      "dates": "2012-12-07/09",
+      "reported": "2012-12-10",
+      "values": {
+        "ldp": 29,
+        "dpj": 12,
+        "ishin": 11,
+        "mirai": 3
+      },
+      "noParty": 42,
+      "undecided": 26,
+      "note": "比例投票先（政党名を読み上げて聞く方式）。確認できたのは上位と未来のみ。無党派層42%は支持政党なしの割合で、投票先未定26%とは別。",
+      "source": "https://farmer4.blog.jp/archives/41428.html",
+      "sourceNote": "読売新聞2012-12-10記事の転載ブログ。読売公式ページは確認できず。"
+    },
+    {
+      "id": "mainichi-2012-11-17-18-pr",
+      "org": "毎日新聞",
+      "kind": "pr_intention",
+      "dates": "2012-11-17/18",
+      "reported": "2012-11-19",
+      "values": {
+        "ldp": 17,
+        "ishin": 13,
+        "dpj": 12
+      },
+      "noParty": null,
+      "undecided": null,
+      "note": "比例投票先。維新13%に太陽の党4%を加えると17%と当時報じられた。他党は未確認。",
+      "source": "https://kitanoyamajirou20120720.hatenablog.com/entry/20121119/1353281302",
+      "sourceNote": "毎日新聞2012-11-19朝刊記事の転載ブログ。"
+    }
+  ],
+  "actualPrVoteShare": {
+    "ldp": 27.625,
+    "dpj": 16.0,
+    "ishin": 20.376,
+    "komei": 11.825,
+    "your": 8.717,
+    "mirai": 5.689,
+    "sdp": 2.361,
+    "jcp": 6.13,
+    "daichi": 0.576,
+    "pnp": 0.118,
+    "hrp": 0.359,
+    "kaikaku": 0.224,
+    "nippon": 0.0,
+    "other": 0.0,
+    "ind": 0.0
+  },
+  "recommendedBaseline": {
+    "kind": "calibrated_actual_pr_share",
+    "description": "スライダーの基準点（増減ゼロ）では実際の比例得票率を使い、史実の議席配分を再現する。支持率スライダーを動かした場合は、基準支持率からの変化率を実際の得票率に掛ける。",
+    "reason": "世論調査の支持率・比例投票先をそのまま使うと史実の議席にならない（検証b/c参照）。無党派・未定が4割前後いて投票先が調査時点では決まっておらず、支持率と実際の投票行動も乖離するため。基準点を史実に校正し、スライダーはそこからの増減として扱うのがシミュレーターとして一貫する。",
+    "values": {
+      "ldp": 27.625,
+      "dpj": 16.0,
+      "ishin": 20.376,
+      "komei": 11.825,
+      "your": 8.717,
+      "mirai": 5.689,
+      "sdp": 2.361,
+      "jcp": 6.13,
+      "daichi": 0.576,
+      "pnp": 0.118,
+      "hrp": 0.359,
+      "kaikaku": 0.224,
+      "nippon": 0.0,
+      "other": 0.0,
+      "ind": 0.0
+    },
+    "sliderReferenceSupport": {
+      "pollId": "nhk-2012-12-early-support",
+      "description": "スライダーの初期表示に使う当時の政党支持率（NHK、2012年12月上旬報道）。未公表の政党はnull。",
+      "values": {
+        "ldp": 24.7,
+        "dpj": 17.0,
+        "ishin": 4.1,
+        "komei": 3.8,
+        "your": 1.3,
+        "mirai": 1.7,
+        "sdp": 0.7,
+        "jcp": 3.2,
+        "daichi": null,
+        "pnp": null,
+        "hrp": null,
+        "kaikaku": null,
+        "nippon": null,
+        "other": null,
+        "ind": null
+      },
+      "noParty": 36.0
+    },
+    "calibrationFactorFromSupport": {
+      "ldp": 0.632,
+      "dpj": 0.532,
+      "ishin": 2.808,
+      "komei": 1.758,
+      "your": 3.788,
+      "mirai": 1.891,
+      "sdp": 1.906,
+      "jcp": 1.082,
+      "daichi": null,
+      "pnp": null,
+      "hrp": null,
+      "kaikaku": null,
+      "nippon": null,
+      "other": null,
+      "ind": null
+    }
+  },
+  "validation": {
+    "a_actualSharePrSeats": {
+      "ldp": 57,
+      "dpj": 30,
+      "daichi": 1,
+      "ishin": 40,
+      "komei": 22,
+      "mirai": 7,
+      "your": 14,
+      "jcp": 8,
+      "sdp": 1
+    },
+    "historicalPrSeats": {
+      "ldp": 57,
+      "ishin": 40,
+      "dpj": 30,
+      "komei": 22,
+      "your": 14,
+      "jcp": 8,
+      "mirai": 7,
+      "sdp": 1,
+      "daichi": 1
+    },
+    "historicalSmdSeats": {
+      "ldp": 237,
+      "dpj": 27,
+      "ishin": 14,
+      "komei": 9,
+      "ind": 5,
+      "your": 4,
+      "mirai": 2,
+      "pnp": 1,
+      "sdp": 1
+    },
+    "pollBased": {
+      "nhk-2012-12-early-support": {
+        "normalized": {
+          "ldp": 43.72,
+          "dpj": 30.09,
+          "ishin": 7.26,
+          "komei": 6.73,
+          "jcp": 5.66,
+          "mirai": 3.01,
+          "your": 2.3,
+          "sdp": 1.24
+        },
+        "scaleFactors": {
+          "ldp": 1.583,
+          "dpj": 1.881,
+          "ishin": 0.356,
+          "komei": 0.569,
+          "your": 0.264,
+          "mirai": 0.529,
+          "sdp": 0.525,
+          "jcp": 0.924,
+          "daichi": 1.0,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 1.0,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 93,
+          "dpj": 63,
+          "ishin": 10,
+          "komei": 8,
+          "jcp": 6
+        },
+        "c_smdSeatsScaled": {
+          "dpj": 56,
+          "ldp": 239,
+          "ind": 1,
+          "komei": 2,
+          "nippon": 1,
+          "ishin": 1
+        }
+      },
+      "asahi-2012-12-08-09-support": {
+        "normalized": {
+          "ldp": 42.22,
+          "dpj": 28.89,
+          "ishin": 11.11,
+          "komei": 6.67,
+          "your": 4.44,
+          "mirai": 2.22,
+          "jcp": 4.44,
+          "sdp": 0.0,
+          "pnp": 0.0,
+          "daichi": 0.0,
+          "kaikaku": 0.0,
+          "other": 0.0
+        },
+        "scaleFactors": {
+          "ldp": 1.528,
+          "dpj": 1.806,
+          "ishin": 0.545,
+          "komei": 0.564,
+          "your": 0.51,
+          "mirai": 0.391,
+          "sdp": 1.0,
+          "jcp": 0.725,
+          "daichi": 1.0,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 1.0,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 86,
+          "dpj": 58,
+          "ishin": 18,
+          "komei": 8,
+          "your": 5,
+          "jcp": 5
+        },
+        "c_smdSeatsScaled": {
+          "dpj": 55,
+          "ldp": 239,
+          "ind": 2,
+          "komei": 2,
+          "nippon": 1,
+          "ishin": 1
+        }
+      },
+      "asahi-2012-12-01-02-pr": {
+        "normalized": {
+          "ldp": 33.9,
+          "dpj": 25.42,
+          "ishin": 15.25,
+          "mirai": 5.08,
+          "komei": 6.78,
+          "your": 5.08,
+          "jcp": 5.08,
+          "sdp": 1.69,
+          "daichi": 0.0,
+          "pnp": 0.0,
+          "kaikaku": 0.0,
+          "other": 1.69
+        },
+        "scaleFactors": {
+          "ldp": 1.227,
+          "dpj": 1.589,
+          "ishin": 0.749,
+          "komei": 0.573,
+          "your": 0.583,
+          "mirai": 0.894,
+          "sdp": 0.718,
+          "jcp": 0.829,
+          "daichi": 1.0,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 1.0,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 71,
+          "dpj": 51,
+          "ishin": 29,
+          "komei": 10,
+          "your": 7,
+          "mirai": 6,
+          "jcp": 6
+        },
+        "c_smdSeatsScaled": {
+          "dpj": 65,
+          "ldp": 225,
+          "mirai": 1,
+          "ind": 3,
+          "komei": 2,
+          "ishin": 3,
+          "nippon": 1
+        }
+      },
+      "asahi-2012-12-08-09-pr": {
+        "normalized": {
+          "ldp": 36.67,
+          "dpj": 23.33,
+          "ishin": 13.33,
+          "mirai": 3.33,
+          "komei": 8.33,
+          "your": 3.33,
+          "jcp": 6.67,
+          "sdp": 1.67,
+          "daichi": 0.0,
+          "pnp": 0.0,
+          "kaikaku": 0.0,
+          "other": 3.33
+        },
+        "scaleFactors": {
+          "ldp": 1.327,
+          "dpj": 1.458,
+          "ishin": 0.654,
+          "komei": 0.705,
+          "your": 0.382,
+          "mirai": 0.586,
+          "sdp": 0.706,
+          "jcp": 1.088,
+          "daichi": 1.0,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 1.0,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 80,
+          "dpj": 49,
+          "ishin": 24,
+          "komei": 15,
+          "jcp": 10,
+          "your": 1,
+          "mirai": 1
+        },
+        "c_smdSeatsScaled": {
+          "dpj": 43,
+          "ldp": 248,
+          "ind": 3,
+          "komei": 5,
+          "ishin": 1
+        }
+      },
+      "kyodo-2012-12-01-02-pr": {
+        "normalized": {
+          "ldp": 34.72,
+          "ishin": 19.62,
+          "dpj": 17.55,
+          "komei": 9.06,
+          "mirai": 6.6,
+          "jcp": 5.85,
+          "your": 5.47,
+          "sdp": 0.94,
+          "daichi": 0.19,
+          "nippon": 0.0
+        },
+        "scaleFactors": {
+          "ldp": 1.257,
+          "dpj": 1.097,
+          "ishin": 0.963,
+          "komei": 0.766,
+          "your": 0.628,
+          "mirai": 1.161,
+          "sdp": 0.4,
+          "jcp": 0.954,
+          "daichi": 0.327,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 1.0,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 70,
+          "ishin": 37,
+          "dpj": 34,
+          "komei": 16,
+          "mirai": 10,
+          "jcp": 7,
+          "your": 6
+        },
+        "c_smdSeatsScaled": {
+          "ldp": 260,
+          "dpj": 19,
+          "mirai": 2,
+          "ind": 3,
+          "komei": 8,
+          "your": 1,
+          "ishin": 7
+        }
+      },
+      "kyodo-2012-12-08-09-pr": {
+        "normalized": {
+          "ldp": 37.28,
+          "ishin": 18.73,
+          "dpj": 18.2,
+          "komei": 7.24,
+          "your": 6.89,
+          "jcp": 5.48,
+          "mirai": 4.06,
+          "sdp": 1.59,
+          "daichi": 0.35,
+          "kaikaku": 0.18
+        },
+        "scaleFactors": {
+          "ldp": 1.349,
+          "dpj": 1.137,
+          "ishin": 0.919,
+          "komei": 0.613,
+          "your": 0.791,
+          "mirai": 0.714,
+          "sdp": 0.674,
+          "jcp": 0.893,
+          "daichi": 0.613,
+          "pnp": 1.0,
+          "hrp": 1.0,
+          "kaikaku": 0.789,
+          "nippon": 1.0,
+          "other": 1.0,
+          "ind": 1.0
+        },
+        "b_prSeatsUniform": {
+          "ldp": 78,
+          "ishin": 38,
+          "dpj": 34,
+          "komei": 10,
+          "your": 10,
+          "jcp": 6,
+          "mirai": 4
+        },
+        "c_smdSeatsScaled": {
+          "ldp": 265,
+          "dpj": 17,
+          "ind": 3,
+          "your": 3,
+          "komei": 6,
+          "ishin": 5,
+          "nippon": 1
+        }
+      }
+    }
+  }
+}
