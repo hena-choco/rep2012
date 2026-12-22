@@ -29,6 +29,9 @@ input[type=range] { width: 100%; }
 .party-tag { border-radius: 3px; padding: 1px 7px; font-size: 12px; }
 .cand-row .meta { color: #616a6b; font-size: 12px; }
 .cand-row .ops { margin-left: auto; display: flex; gap: 4px; }
+.cand-row.pr-tie { background: #fef9e7; border-left: 3px solid #d4ac0d; padding-left: 6px; }
+.pr-tie-badge { background: #d4ac0d; color: #fff; border-radius: 3px;
+  padding: 1px 7px; font-size: 12px; font-weight: bold; white-space: nowrap; }
 .cand-row .ops button { font-size: 12px; padding: 2px 8px; }
 
 table { border-collapse: collapse; background: #fff; width: 100%; margin-bottom: 16px; }

@@ -330,7 +330,16 @@
    *   extraCandidates: [{id,name,party,status,districtId,dual,prBlock,prRank}]
    *                                        // 新規擁立（dual=trueで比例重複にも追加）
    *   prDisabled: {candidateId: true}     // 比例名簿の無効化（小選挙区出馬とは別）
-   *   prOrder: {"blockId|partyCode": [candidateId,...]} // 比例名簿の並び順（順位変更）
+   *   prRanks: {"blockId|partyCode": {candidateId: 順位}}
+   *                                        // 比例名簿順位の上書き。同順位可。
+   *                                        // キーが存在する名簿では、指定のない
+   *                                        // 候補者は史実順位（新規擁立は prRank）を使う
+   *   prOrder: {"blockId|partyCode": [candidateId,...]}
+   *                                        // 名簿内の並び順。同順位・同惜敗率時の
+   *                                        // 決定的なタイブレークに使う。
+   *                                        // prRanks がない旧形式設定では、並び順の
+   *                                        // 位置（1始まり）を順位として扱い、
+   *                                        // 従来の挙動をそのまま再現する
    *   cabinetLineup: [{post,name,group,candidateId?,...}] // 解散前の内閣布陣
    *                                        // 省略時は史実内閣（補正なしと等価）
    * }
@@ -345,6 +354,7 @@
     var extraCandidates = state.extraCandidates || [];
     var prDisabled = state.prDisabled || {};
     var prOrder = state.prOrder || {};
+    var prRanks = state.prRanks || {};
     var profiles = data.profiles || {};
     var cabinetLineup = state.cabinetLineup || HISTORICAL_CABINET;
     var cabFactors = cabinetFactors(cabinetLineup, profiles, data.senateProfiles).factors;
@@ -471,6 +481,25 @@
       // 獲得議席の上限になる。
       var eligibleByParty = {};
       Object.keys(lists).forEach(function (party) {
+        var key = b.id + "|" + party;
+        var order = prOrder[key];
+        var hasRanks = Object.prototype.hasOwnProperty.call(prRanks, key);
+        var rankOverrides = hasRanks ? (prRanks[key] || {}) : null;
+        // 実効順位: prRanks の指定があればそれ、なければ史実順位。
+        // prRanks がなく prOrder だけがある旧形式設定では、並び順の位置を
+        // 順位として扱い従来の挙動を再現する（未掲載者はその後ろ）。
+        function effRank(e) {
+          if (rankOverrides) {
+            var r = rankOverrides[e.candidateId];
+            if (typeof r === "number" && isFinite(r)) return Math.max(1, Math.floor(r));
+            return e.rank;
+          }
+          if (order) {
+            var i = order.indexOf(e.candidateId);
+            return i >= 0 ? i + 1 : order.length + e.rank;
+          }
+          return e.rank;
+        }
         var eligible = lists[party].filter(function (e) {
           if (prDisabled[e.candidateId]) return false;
           if (e.dual && withdrawn[e.candidateId]) return false;
@@ -481,17 +510,31 @@
             if (cr.sekihairitsu < 10) return false; // 惜敗率10%未満は対象外
           }
           return true;
+        }).map(function (e) {
+          // 元データを書き換えないよう複製し、実効順位と惜敗率を持たせる。
+          // 惜敗率は小選挙区得票率÷当選者得票率（得票数比と同値）。
+          // 比例単独候補には惜敗率がないため 0 とする。
+          var copy = {};
+          Object.keys(e).forEach(function (k) { copy[k] = e[k]; });
+          copy.effRank = effRank(e);
+          copy.sekihairitsu = e.dual && candResult[e.candidateId]
+            ? candResult[e.candidateId].sekihairitsu : 0;
+          copy._origIndex = lists[party].indexOf(e);
+          copy._orderIndex = order ? order.indexOf(e.candidateId) : -1;
+          return copy;
         });
-        var order = prOrder[b.id + "|" + party];
+        // 当選順: 名簿順位の昇順 → 同順位内は惜敗率の高い順
+        // （実際の制度どおり）→ 同惜敗率は名簿内の並び順（prOrder、
+        // なければ史実名簿の並び順）。比例単独候補は惜敗率0として扱うため、
+        // 同順位の重複候補（惜敗率10%以上）より後になり、比例単独同士では
+        // 名簿内の並び順で決まる。
         eligible.sort(function (a, b2) {
-          if (order) {
-            var ia = order.indexOf(a.candidateId), ib = order.indexOf(b2.candidateId);
-            if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
-          }
-          if (a.rank !== b2.rank) return a.rank - b2.rank;
-          var sa = candResult[a.candidateId] ? candResult[a.candidateId].sekihairitsu : 0;
-          var sb = candResult[b2.candidateId] ? candResult[b2.candidateId].sekihairitsu : 0;
-          return sb - sa;
+          if (a.effRank !== b2.effRank) return a.effRank - b2.effRank;
+          if (a.sekihairitsu !== b2.sekihairitsu) return b2.sekihairitsu - a.sekihairitsu;
+          var oa = a._orderIndex >= 0 ? a._orderIndex : 1e9 + a._origIndex;
+          var ob = b2._orderIndex >= 0 ? b2._orderIndex : 1e9 + b2._origIndex;
+          if (oa !== ob) return oa - ob;
+          return a._origIndex - b2._origIndex;
         });
         eligibleByParty[party] = eligible;
       });

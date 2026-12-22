@@ -35,7 +35,8 @@
     partyOverrides: {}, // candidateId -> partyCode
     extraCandidates: [],// 新規擁立
     prDisabled: {},     // candidateId -> true（比例名簿無効）
-    prOrder: {},        // "blockId|partyCode" -> [candidateId]
+    prRanks: {},        // "blockId|partyCode" -> {candidateId: 順位}（同順位可）
+    prOrder: {},        // "blockId|partyCode" -> [candidateId]（名簿内の並び順）
     swapSource: null,   // 入れ替え元 candidateId
     moveSource: null,   // 移動元 candidateId
     result: null,
@@ -74,7 +75,7 @@
       version: 2, support: state.support,
       withdrawn: state.withdrawn, placement: state.placement,
       partyOverrides: state.partyOverrides, extraCandidates: state.extraCandidates,
-      prDisabled: state.prDisabled, prOrder: state.prOrder,
+      prDisabled: state.prDisabled, prRanks: state.prRanks, prOrder: state.prOrder,
       cabinetLineup: state.cabinetLineup,
       pmVotes: state.pmVotes, pmRunoffVotes: state.pmRunoffVotes,
       formationCabinet: state.formationCabinet
@@ -93,6 +94,9 @@
     state.partyOverrides = c.partyOverrides || {};
     state.extraCandidates = Array.isArray(c.extraCandidates) ? c.extraCandidates : [];
     state.prDisabled = c.prDisabled || {};
+    // 旧形式設定には prRanks がない。その場合 prOrder の位置を順位として
+    // 扱うエンジンの移行ロジックで従来の挙動を再現する。
+    state.prRanks = c.prRanks || {};
     state.prOrder = c.prOrder || {};
     // 旧形式（preCabinet: [{post, member:"氏名（衆・政党）"}]）からの移行
     if (Array.isArray(c.cabinetLineup) && c.cabinetLineup.length) {
@@ -555,6 +559,7 @@
       partyOverrides: state.partyOverrides,
       extraCandidates: state.extraCandidates,
       prDisabled: state.prDisabled,
+      prRanks: state.prRanks,
       prOrder: state.prOrder,
       cabinetLineup: state.cabinetLineup
     });
@@ -647,35 +652,78 @@
     });
   })();
 
-  // 現在の名簿（史実名簿＋新規擁立、編集順序を反映）
+  // 直近のシミュレーションでの惜敗率（同順位内の表示順・表示値に使う）
+  var prSeki = {};
+  // 現在の名簿（史実名簿＋新規擁立）。各候補に実効順位 effRank を持たせ、
+  // 順位昇順 → 同順位内は惜敗率降順 → 名簿内の並び順で並べる。
+  // 実効順位はエンジンと同じ規則（prRanks 指定 > 史実順位、旧形式の
+  // prOrder のみの場合は並び順の位置）。
   function currentPrList(blockId, party) {
-    var entries = ((data.proportionalLists[blockId] || {})[party] || []).slice();
+    var raw = ((data.proportionalLists[blockId] || {})[party] || []).slice();
     state.extraCandidates.forEach(function (c) {
       if (!c.dual && !c.prOnly) return;
       var b = c.prBlock || (districtById[c.districtId] || {}).proportionalBlock;
       if (b !== blockId) return;
       if ((state.partyOverrides[c.id] || c.party) !== party) return;
-      entries.push({ name: c.name, rank: c.prRank || 999, candidateId: c.id,
-                     dual: !!c.dual, status: c.status || "新", isExtra: true });
+      raw.push({ name: c.name, rank: c.prRank || 999, candidateId: c.id,
+                 dual: !!c.dual, status: c.status || "新", isExtra: true });
     });
-    var order = state.prOrder[blockId + "|" + party];
-    entries.sort(function (a, b2) {
-      if (order) {
-        var ia = order.indexOf(a.candidateId), ib = order.indexOf(b2.candidateId);
-        if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+    var key = blockId + "|" + party;
+    var order = state.prOrder[key];
+    var hasRanks = Object.prototype.hasOwnProperty.call(state.prRanks, key);
+    var overrides = hasRanks ? (state.prRanks[key] || {}) : null;
+    var entries = raw.map(function (e, idx) {
+      var copy = {};
+      Object.keys(e).forEach(function (k) { copy[k] = e[k]; });
+      if (overrides && typeof overrides[e.candidateId] === "number") {
+        copy.effRank = Math.max(1, Math.floor(overrides[e.candidateId]));
+      } else if (!overrides && order) {
+        var oi = order.indexOf(e.candidateId);
+        copy.effRank = oi >= 0 ? oi + 1 : order.length + e.rank;
+      } else {
+        copy.effRank = e.rank;
       }
-      if (a.rank !== b2.rank) return a.rank - b2.rank;
-      return String(a.name).localeCompare(String(b2.name), "ja");
+      copy._origIndex = idx;
+      copy._orderIndex = order ? order.indexOf(e.candidateId) : -1;
+      return copy;
+    });
+    entries.sort(function (a, b2) {
+      if (a.effRank !== b2.effRank) return a.effRank - b2.effRank;
+      var sa = a.dual && typeof prSeki[a.candidateId] === "number" ? prSeki[a.candidateId] : 0;
+      var sb = b2.dual && typeof prSeki[b2.candidateId] === "number" ? prSeki[b2.candidateId] : 0;
+      if (sa !== sb) return sb - sa;
+      var oa = a._orderIndex >= 0 ? a._orderIndex : 1e9 + a._origIndex;
+      var ob = b2._orderIndex >= 0 ? b2._orderIndex : 1e9 + b2._origIndex;
+      if (oa !== ob) return oa - ob;
+      return a._origIndex - b2._origIndex;
     });
     return entries;
   }
   function setPrOrder(blockId, party, entries) {
     state.prOrder[blockId + "|" + party] = entries.map(function (e) { return e.candidateId; });
   }
+  // 編集対象名簿の順位指定を実体化する。旧形式（prOrder のみ）の名簿を
+  // 初めて編集するときは、現在の実効順位を全員分 prRanks に書き出してから
+  // 編集を適用し、従来の並びを壊さない。
+  function ensurePrRanks(blockId, party) {
+    var key = blockId + "|" + party;
+    if (!Object.prototype.hasOwnProperty.call(state.prRanks, key)) {
+      var ranks = {};
+      currentPrList(blockId, party).forEach(function (e) { ranks[e.candidateId] = e.effRank; });
+      state.prRanks[key] = ranks;
+    }
+    return state.prRanks[key];
+  }
 
   function renderPrLists() {
     var wrap = document.getElementById("pr-list");
     if (!wrap) return;
+    // 同順位内は惜敗率順に表示するため、現在の設定で一度シミュレーションする
+    var sim = runSimulation();
+    prSeki = {};
+    Object.keys(sim.candResult).forEach(function (id) {
+      prSeki[id] = sim.candResult[id].sekihairitsu;
+    });
     var blockId = prBlockFilter.value || data.blocks[0].id;
     var partyFilter = prPartyFilter.value;
     var q = document.getElementById("pr-search").value.trim();
@@ -699,23 +747,31 @@
       shown += visible.length;
       var div = document.createElement("div");
       div.className = "district";
+      var tieCounts = {};
+      entries.forEach(function (e) { tieCounts[e.effRank] = (tieCounts[e.effRank] || 0) + 1; });
       var html = "<h4>" + partyTag(party) + " 名簿 " + entries.length + "人</h4>";
       visible.forEach(function (e) {
-        var idx = entries.indexOf(e);
         var off = !!state.prDisabled[e.candidateId];
         if (off) disabled++;
         var home = candHome[e.candidateId];
-        html += '<div class="cand-row' + (off ? " withdrawn" : "") + '">' +
+        var tied = tieCounts[e.effRank] > 1;
+        var seki = e.dual && typeof prSeki[e.candidateId] === "number"
+          ? "・予測惜敗率" + prSeki[e.candidateId].toFixed(1) + "%" : "";
+        html += '<div class="cand-row' + (off ? " withdrawn" : "") + (tied ? " pr-tie" : "") + '">' +
           '<label class="switch" title="比例名簿の有効／無効">' +
           '<input type="checkbox" data-pr-toggle="' + e.candidateId + '"' + (off ? "" : " checked") + ">" +
           '<span class="switch-label">' + (off ? "無効" : "有効") + "</span></label>" +
           '<span class="meta">順位</span>' +
-          '<input type="number" min="1" value="' + (idx + 1) + '" style="width:4em" ' +
+          '<input type="number" min="1" value="' + e.effRank + '" style="width:4em" ' +
+          'title="同じ順位を複数の候補者に設定できます。同順位の重複候補は惜敗率順に当選が決まります" ' +
           'data-pr-rank="' + e.candidateId + '" data-pr-block="' + blockId +
           '" data-pr-party="' + party + '">' +
+          (tied ? '<span class="pr-tie-badge">' + e.effRank + "位（同順位 " +
+            tieCounts[e.effRank] + "人）</span>" : "") +
           '<button class="cand-name" data-profile="' + e.candidateId + '">' + esc(e.name) + "</button>" +
           '<span class="meta">' + esc(e.status || "") +
           (e.dual ? "・比例重複" + (home ? "（" + esc(districtById[currentDistrictOf(e.candidateId)].districtName) + "）" : "") : "・比例単独") +
+          seki +
           "・史実順位" + e.rank + (e.isExtra ? "・新規擁立" : "") + "</span>" +
           '<span class="ops">' +
           '<button data-pr-up="' + e.candidateId + '" data-pr-block="' + blockId +
@@ -736,14 +792,24 @@
         renderPrLists(); saveSettings();
       });
     });
+    // ↑↓: 表示上となり合う候補者と入れ替える。順位が異なる相手とは
+    // 順位を交換し（同順位グループへ入る／出る）、同じ順位の相手とは
+    // 名簿内の並び順だけを入れ替える（比例単独同士のタイブレーク用）。
     function movePr(btn, delta) {
-      var entries = currentPrList(btn.dataset.prBlock, btn.dataset.prParty);
+      var blockId2 = btn.dataset.prBlock, party2 = btn.dataset.prParty;
+      var entries = currentPrList(blockId2, party2);
       var id = btn.dataset.prUp || btn.dataset.prDown;
       var idx = entries.findIndex(function (e) { return e.candidateId === id; });
       var to = idx + delta;
       if (idx < 0 || to < 0 || to >= entries.length) return;
+      var ranks = ensurePrRanks(blockId2, party2);
+      var a = entries[idx], b2 = entries[to];
+      if (a.effRank !== b2.effRank) {
+        ranks[a.candidateId] = b2.effRank;
+        ranks[b2.candidateId] = a.effRank;
+      }
       var tmp = entries[idx]; entries[idx] = entries[to]; entries[to] = tmp;
-      setPrOrder(btn.dataset.prBlock, btn.dataset.prParty, entries);
+      setPrOrder(blockId2, party2, entries);
       renderPrLists(); saveSettings();
     }
     wrap.querySelectorAll("[data-pr-up]").forEach(function (b) {
@@ -752,15 +818,26 @@
     wrap.querySelectorAll("[data-pr-down]").forEach(function (b) {
       b.addEventListener("click", function () { movePr(b, 1); });
     });
+    // 順位入力: その候補者の順位だけを変更する。他の候補者と同じ順位を
+    // 設定すれば同順位になり、重複候補間では惜敗率順に当選が決まる。
+    // 他の候補者の順位は動かさない。
     wrap.querySelectorAll("[data-pr-rank]").forEach(function (input) {
       input.addEventListener("change", function () {
-        var entries = currentPrList(input.dataset.prBlock, input.dataset.prParty);
-        var idx = entries.findIndex(function (e) { return e.candidateId === input.dataset.prRank; });
-        var to = Math.max(0, Math.min(entries.length - 1, (parseInt(input.value, 10) || 1) - 1));
-        if (idx < 0) return;
-        var moved = entries.splice(idx, 1)[0];
-        entries.splice(to, 0, moved);
-        setPrOrder(input.dataset.prBlock, input.dataset.prParty, entries);
+        var blockId2 = input.dataset.prBlock, party2 = input.dataset.prParty;
+        var id = input.dataset.prRank;
+        var entries = currentPrList(blockId2, party2);
+        if (!entries.some(function (e) { return e.candidateId === id; })) return;
+        var ranks = ensurePrRanks(blockId2, party2);
+        ranks[id] = Math.max(1, parseInt(input.value, 10) || 1);
+        // 名簿内の並び順では、同じ順位グループの末尾に置く
+        var rest = entries.filter(function (e) { return e.candidateId !== id; });
+        var moved = entries.find(function (e) { return e.candidateId === id; });
+        var insertAt = rest.length;
+        for (var i = 0; i < rest.length; i++) {
+          if (rest[i].effRank > ranks[id]) { insertAt = i; break; }
+        }
+        rest.splice(insertAt, 0, moved);
+        setPrOrder(blockId2, party2, rest);
         renderPrLists(); saveSettings();
       });
     });
@@ -769,7 +846,7 @@
   prPartyFilter.addEventListener("change", renderPrLists);
   document.getElementById("pr-search").addEventListener("input", renderPrLists);
   document.getElementById("reset-pr").addEventListener("click", function () {
-    state.prDisabled = {}; state.prOrder = {};
+    state.prDisabled = {}; state.prRanks = {}; state.prOrder = {};
     renderPrLists(); saveSettings();
   });
 
