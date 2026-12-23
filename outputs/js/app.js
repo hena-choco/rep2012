@@ -40,7 +40,7 @@
     swapSource: null,   // 入れ替え元 candidateId
     moveSource: null,   // 移動元 candidateId
     result: null,
-    cabinetLineup: cloneLineup(engine.HISTORICAL_CABINET), // 解散前の内閣布陣
+    cabinetLineup: engine.sortCabinetPosts(cloneLineup(engine.HISTORICAL_CABINET)), // 解散前の内閣布陣（建制順）
     pmVotes: {},        // 首班指名: groupId -> 投票先候補者名
     pmRunoffVotes: {},  // 首班指名決選投票: groupId -> 投票先候補者名
     formationCabinet: null // 開票後の組閣 [{post, member}]
@@ -119,10 +119,12 @@
     } else {
       state.cabinetLineup = cloneLineup(engine.HISTORICAL_CABINET);
     }
+    state.cabinetLineup = engine.sortCabinetPosts(state.cabinetLineup);
     state.pmVotes = c.pmVotes || {};
     state.pmRunoffVotes = c.pmRunoffVotes || {};
     var formation = c.formationCabinet || c.cabinet || null;
-    state.formationCabinet = Array.isArray(formation) ? maybeExpand(formation) : formation;
+    state.formationCabinet = Array.isArray(formation)
+      ? engine.sortCabinetPosts(maybeExpand(formation)) : formation;
     state.swapSource = null; state.moveSource = null; state.result = null;
     rebuildCandHome();
     renderSliders(); renderCandidates(); renderPrLists(); renderPreCabinet();
@@ -191,6 +193,7 @@
       if (btn.dataset.screen === "results") renderResults();
       if (btn.dataset.screen === "cabinet-pre") renderPreCabinet();
       if (btn.dataset.screen === "pm") renderPm();
+      if (btn.dataset.screen === "formation") renderFormationScreen();
       if (btn.dataset.screen === "prlists") renderPrLists();
       if (btn.dataset.screen === "members") renderMembers();
     });
@@ -1372,10 +1375,11 @@
   });
 
   function renderPreCabinet() {
+    state.cabinetLineup = engine.sortCabinetPosts(state.cabinetLineup);
     var lineup = state.cabinetLineup;
     var info = engine.cabinetFactors(lineup, data.profiles, data.senateProfiles);
     var isHistorical = JSON.stringify(lineup.map(function (e) { return e.post + "|" + e.name; })) ===
-      JSON.stringify(engine.HISTORICAL_CABINET.map(function (e) { return e.post + "|" + e.name; }));
+      JSON.stringify(engine.sortCabinetPosts(engine.HISTORICAL_CABINET).map(function (e) { return e.post + "|" + e.name; }));
     var effectHtml = "<h3>内閣布陣の選挙への影響</h3><p>" +
       (isHistorical
         ? "現在の布陣は史実の野田第3次改造内閣です。補正は全政党1.00で、結果は史実どおりになります。"
@@ -1453,16 +1457,17 @@
       var name = input.value.trim() || "内閣府特命担当大臣";
       if (name.indexOf("特命担当大臣") < 0) name = "内閣府特命担当大臣（" + name + "）";
       state.cabinetLineup.push({ post: name, name: "", group: "ind" });
+      state.cabinetLineup = engine.sortCabinetPosts(state.cabinetLineup);
       renderPreCabinet(); saveSettings();
     });
     document.getElementById("reset-lineup").addEventListener("click", function () {
-      state.cabinetLineup = cloneLineup(engine.HISTORICAL_CABINET);
+      state.cabinetLineup = engine.sortCabinetPosts(cloneLineup(engine.HISTORICAL_CABINET));
       state.result = null;
       renderPreCabinet(); saveSettings();
     });
   }
 
-  // ---- 首班指名・組閣 ----
+  // ---- 首班指名 ----
   var PM_LEADERS = {
     ldp: "安倍晋三", dpj: "野田佳彦", ishin: "石原慎太郎", komei: "山口那津男",
     your: "渡辺喜美", jcp: "志位和夫", daichi: "鈴木宗男"
@@ -1552,7 +1557,9 @@
     return html;
   }
 
-  function renderPm() {
+  // 首班指名の計算コンテキスト。首班指名画面と組閣画面で共有し、
+  // 勝者・勝者を指名した政党が組閣画面へ引き継がれる。
+  function pmContext() {
     var r = runSimulation();
     var elected = electedMembers(r);
     var electedNames = {};
@@ -1567,6 +1574,13 @@
     var houseTally = {}, sTally = senateTally();
     GROUPS.forEach(function (g) { houseTally[g.id] = r.tally[g.id].total; });
     var pm = engine.pmElection(houseTally, sTally, state.pmVotes, state.pmRunoffVotes);
+    return { result: r, elected: elected, houseTally: houseTally, senateTally: sTally, pm: pm };
+  }
+
+  function renderPm() {
+    var ctx = pmContext();
+    var r = ctx.result, elected = ctx.elected;
+    var houseTally = ctx.houseTally, sTally = ctx.senateTally, pm = ctx.pm;
 
     function totalsText(totals) {
       return Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; })
@@ -1615,9 +1629,13 @@
       pmGraphHtml("参議院 第1回投票", pm.senate.breakdown1, 242, 122) +
       (pm.senate.runoffBreakdown
         ? pmGraphHtml("参議院 決選投票", pm.senate.runoffBreakdown, 242, 122) : "") +
-      '<p class="meta">棒の色は投票した政党の色、縦線は過半数ラインです。</p>';
+      '<p class="meta">棒の色は投票した政党の色、縦線は過半数ラインです。</p>' +
+      '<div class="toolbar"><button id="go-formation">組閣へ進む</button></div>';
     var wrap = document.getElementById("pm-vote");
     wrap.innerHTML = html;
+    document.getElementById("go-formation").addEventListener("click", function () {
+      document.querySelector('#tabs button[data-screen="formation"]').click();
+    });
     wrap.querySelectorAll("[data-pick-pm-vote]").forEach(function (b) {
       b.addEventListener("click", function () {
         var gid = b.dataset.pickPmVote;
@@ -1647,7 +1665,11 @@
       });
     });
 
-    renderFormation(r, pm, elected);
+  }
+
+  function renderFormationScreen() {
+    var ctx = pmContext();
+    renderFormation(ctx.result, ctx.pm, ctx.elected);
   }
 
   function renderFormation(result, pm, elected) {
@@ -1672,20 +1694,25 @@
     pool.forEach(function (m) { poolNames[m.name] = true; });
 
     if (!state.formationCabinet) {
-      state.formationCabinet = engine.HISTORICAL_CABINET.map(function (e) {
-        return { post: e.post, member: "" };
-      });
+      // 組閣の初期リストは基本ポストのみ（国家公安委員会委員長・
+      // 内閣府特命担当大臣・その他の担当大臣は含めない。必要に応じて追加する）
+      state.formationCabinet = engine.formationDefaultCabinet();
     }
+    state.formationCabinet = engine.sortCabinetPosts(state.formationCabinet);
     // 制約外の選択は外す。首相ポストは勝者を初期値にする
-    state.formationCabinet.forEach(function (row, i) {
+    state.formationCabinet.forEach(function (row) {
       if (row.member && !poolNames[row.member]) row.member = "";
-      if (i === 0 && pm.winner && poolNames[pm.winner]) row.member = pm.winner;
+      if (row.post === "内閣総理大臣" && pm.winner && poolNames[pm.winner]) {
+        row.member = pm.winner;
+      }
     });
 
     var html = "<h3>組閣</h3><p>勝者「" + esc(pm.winner || "—") + "」を指名した政党（" +
       (pm.nominatingParties.map(function (gid) { return groupById[gid].name; }).join("・") || "—") +
       "）の当選衆議院議員と参議院議員 " + pool.length + "人から閣僚を選べます。" +
-      "ポストは野田第3次改造内閣（28ポスト）がデフォルトで、同一人物を複数ポストに任命して兼任させることができます。" +
+      "初期ポストは内閣総理大臣・副総理・各省大臣・内閣官房長官・復興大臣の基本15ポストのみで、" +
+      "国家公安委員会委員長・内閣府特命担当大臣・その他の担当大臣は下の欄から必要に応じて追加できます。" +
+      "同一人物を複数ポストに任命して兼任させることもできます。" +
       "内閣府特命担当大臣は自由に創設できます。</p>" +
       "<table><tr><th>ポスト</th><th>大臣</th><th></th></tr>";
     state.formationCabinet.forEach(function (row, i) {
@@ -1696,8 +1723,8 @@
     });
     html += "</table>" +
       '<div class="toolbar"><input type="text" id="new-formation-post" ' +
-      'placeholder="内閣府特命担当大臣（○○担当）">' +
-      '<button id="add-formation-post">特命担当大臣を創設</button></div>';
+      'placeholder="国家公安委員会委員長／内閣府特命担当大臣（○○担当）など">' +
+      '<button id="add-formation-post">ポストを追加</button></div>';
     var wrap = document.getElementById("cabinet-posts");
     wrap.innerHTML = html;
     wrap.querySelectorAll("[data-pick-formation]").forEach(function (b) {
@@ -1709,7 +1736,7 @@
           assignments: otherPostsByName(state.formationCabinet, "member", i),
           onSelect: function (chosen) {
             state.formationCabinet[i].member = chosen ? chosen.name : "";
-            renderPm(); saveSettings();
+            renderFormationScreen(); saveSettings();
           }
         });
       });
@@ -1717,15 +1744,18 @@
     wrap.querySelectorAll("[data-remove-formation-post]").forEach(function (b) {
       b.addEventListener("click", function () {
         state.formationCabinet.splice(parseInt(b.dataset.removeFormationPost, 10), 1);
-        renderPm(); saveSettings();
+        renderFormationScreen(); saveSettings();
       });
     });
     document.getElementById("add-formation-post").addEventListener("click", function () {
       var input = document.getElementById("new-formation-post");
       var name = input.value.trim() || "内閣府特命担当大臣";
-      if (name.indexOf("特命担当大臣") < 0) name = "内閣府特命担当大臣（" + name + "）";
+      if (name.indexOf("大臣") < 0 && name.indexOf("委員長") < 0) {
+        name = "内閣府特命担当大臣（" + name + "）";
+      }
       state.formationCabinet.push({ post: name, member: "" });
-      renderPm(); saveSettings();
+      state.formationCabinet = engine.sortCabinetPosts(state.formationCabinet);
+      renderFormationScreen(); saveSettings();
     });
   }
 

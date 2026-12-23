@@ -239,5 +239,42 @@ check("決選投票 breakdown 合計も衆480・参242",
   breakdownTotal(pm3.senate.runoffBreakdown) === 242,
   `(衆=${breakdownTotal(pm3.house.runoffBreakdown)}, 参=${breakdownTotal(pm3.senate.runoffBreakdown)})`);
 
+
+// 建制順: 兼任ポストが担当者ごとに固まらず、建制順の位置に分散する
+const sortedPosts = engine.sortCabinetPosts(engine.HISTORICAL_CABINET).map((e) => e.post);
+const ranks = sortedPosts.map((post) => engine.cabinetPostRank(post));
+check("建制順ソート: ランクが単調非減少",
+  ranks.every((r, i) => i === 0 || ranks[i - 1] <= r), sortedPosts.join(" / "));
+check("建制順: 総理→副総理→総務→法務→外務→財務の順",
+  sortedPosts.slice(0, 6).join(",") ===
+  "内閣総理大臣,副総理,総務大臣,法務大臣,外務大臣,財務大臣",
+  sortedPosts.slice(0, 6).join(","));
+check("建制順: 特命担当大臣は国家公安委員会委員長の後、その他の担当大臣は最後",
+  sortedPosts.indexOf("国家公安委員会委員長") <
+    sortedPosts.findIndex((post) => post.startsWith("内閣府特命担当大臣")) &&
+  sortedPosts.findIndex((post) => post.startsWith("内閣府特命担当大臣")) <
+    sortedPosts.findIndex((post) => engine.cabinetPostRank(post) === 50));
+// 追加ポストも建制順の位置へ入る
+const withAdded = engine.sortCabinetPosts(
+  engine.formationDefaultCabinet().concat([
+    { post: "内閣府特命担当大臣（防災）", member: "" },
+    { post: "国家公安委員会委員長", member: "" },
+    { post: "○○担当大臣", member: "" },
+  ])).map((e) => e.post);
+check("追加ポストの建制順挿入（公安→特命→その他担当）",
+  withAdded.indexOf("復興大臣") < withAdded.indexOf("国家公安委員会委員長") &&
+  withAdded.indexOf("国家公安委員会委員長") <
+    withAdded.indexOf("内閣府特命担当大臣（防災）") &&
+  withAdded[withAdded.length - 1] === "○○担当大臣", withAdded.join(" / "));
+// 組閣の初期ポストは基本15ポストのみ
+const formationDefault = engine.formationDefaultCabinet();
+check("組閣初期ポストは基本15ポストのみ（公安・特命・その他担当なし）",
+  formationDefault.length === 15 &&
+  formationDefault[0].post === "内閣総理大臣" &&
+  formationDefault.every((e) => e.post !== "国家公安委員会委員長" &&
+    !e.post.startsWith("内閣府特命担当大臣") &&
+    engine.cabinetPostRank(e.post) <= 31),
+  formationDefault.map((e) => e.post).join(" / "));
+
 console.log(ok ? "\n内閣・首班指名検証: 全項目OK" : "\n内閣・首班指名検証: NGあり");
 process.exit(ok ? 0 : 1);

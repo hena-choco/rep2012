@@ -18,7 +18,8 @@
     <button data-screen="members">議員データ</button>
     <button data-screen="counting">開票速報</button>
     <button data-screen="results">開票結果</button>
-    <button data-screen="pm">首班指名・組閣</button>
+    <button data-screen="pm">首班指名</button>
+    <button data-screen="formation">組閣</button>
   </nav>
 </header>
 
@@ -197,16 +198,25 @@
     <div id="district-results"></div>
   </section>
 
-  <!-- 首班指名・組閣（開票後） -->
+  <!-- 首班指名（開票後） -->
   <section id="screen-pm" class="screen">
-    <h2>首班指名選挙・組閣（開票後）</h2>
+    <h2>首班指名選挙（開票後）</h2>
     <p>開票結果に基づき、政党ごとにどの候補者へ投票するかを選択して首班指名選挙を
        行います（デフォルトは各党が自党候補へ投票）。過半数は衆議院241票・参議院122票で、
        届かなければ上位2名の決選投票（相対多数）になります。両院で結果が異なれば
-       憲法の規定により衆議院の議決が優先します。</p>
-    <p>組閣は、衆議院で勝者を指名した政党（複数可）の当選議員と、その政党の
-       参議院議員から行います。</p>
+       憲法の規定により衆議院の議決が優先します。
+       結果が決まったら「組閣」画面へ進んでください。</p>
     <div id="pm-vote"></div>
+  </section>
+
+  <!-- 組閣（首班指名後） -->
+  <section id="screen-formation" class="screen">
+    <h2>組閣（首班指名後）</h2>
+    <p>首班指名で勝者を指名した政党（複数可）の当選衆議院議員と、その政党の
+       参議院議員から閣僚を選びます。初期ポストは内閣総理大臣・副総理・各省大臣・
+       内閣官房長官・復興大臣の基本15ポストのみで、国家公安委員会委員長・
+       内閣府特命担当大臣・その他の担当大臣は必要に応じて追加できます。
+       ポストは建制順に並び、同一人物の兼任も可能です。</p>
     <div id="cabinet-posts"></div>
   </section>
 </main>

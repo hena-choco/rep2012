@@ -197,6 +197,52 @@
     return out;
   }
 
+
+  // ---- 建制順（公式の閣僚名簿の順序）----
+  // 内閣総理大臣 → 副総理 → 各省大臣（建制順）→ 内閣官房長官 → 復興大臣
+  // → 国家公安委員会委員長 → 内閣府特命担当大臣 → その他の担当大臣。
+  // 兼任ポストはそれぞれの建制順の位置に分散して表示する。
+  var MINISTRY_ORDER = ["総務大臣", "法務大臣", "外務大臣", "財務大臣",
+    "文部科学大臣", "厚生労働大臣", "農林水産大臣", "経済産業大臣",
+    "国土交通大臣", "環境大臣", "防衛大臣"];
+  function cabinetPostRank(post) {
+    var p = String(post || "");
+    if (p === "内閣総理大臣") return 0;
+    if (p === "副総理") return 1;
+    var mi = MINISTRY_ORDER.indexOf(p);
+    if (mi >= 0) return 10 + mi;
+    if (p === "内閣官房長官") return 30;
+    if (p === "復興大臣") return 31;
+    if (p === "国家公安委員会委員長") return 32;
+    if (p.indexOf("内閣府特命担当大臣") === 0) return 40;
+    return 50; // その他の担当大臣・ユーザーが追加したポスト
+  }
+  // 同順位内では史実内閣での並びを優先し、未知のポストは入力順を保つ（安定ソート）。
+  function sortCabinetPosts(lineup) {
+    var known = {};
+    HISTORICAL_CABINET.forEach(function (e, i) {
+      if (!(e.post in known)) known[e.post] = i;
+    });
+    return (lineup || []).map(function (e, i) { return { e: e, i: i }; })
+      .sort(function (a, b) {
+        var ra = cabinetPostRank(a.e && a.e.post), rb = cabinetPostRank(b.e && b.e.post);
+        if (ra !== rb) return ra - rb;
+        var ka = a.e && a.e.post in known ? known[a.e.post] : 10000 + a.i;
+        var kb = b.e && b.e.post in known ? known[b.e.post] : 10000 + b.i;
+        return ka - kb;
+      }).map(function (x) { return x.e; });
+  }
+  // 組閣（開票後）の初期ポスト: 基本ポストのみ。
+  // 国家公安委員会委員長・内閣府特命担当大臣・その他の○○担当大臣は含めず、
+  // 必要に応じてユーザーがポスト追加で入れる。
+  var FORMATION_DEFAULT_POSTS = ["内閣総理大臣", "副総理"].concat(MINISTRY_ORDER,
+    ["内閣官房長官", "復興大臣"]);
+  function formationDefaultCabinet() {
+    return FORMATION_DEFAULT_POSTS.map(function (post) {
+      return { post: post, member: "" };
+    });
+  }
+
   // ---- 能力値（平均100・標準偏差15のIQ類似尺度）----
   var ABILITY_CALIBRATION = { meanRaw: 21.91886269070735, sdRaw: 6.844221011812715 };
 
@@ -699,6 +745,10 @@
     uniqueMinisters: uniqueMinisters,
     splitCabinetPost: splitCabinetPost,
     expandCabinetPosts: expandCabinetPosts,
+    cabinetPostRank: cabinetPostRank,
+    sortCabinetPosts: sortCabinetPosts,
+    FORMATION_DEFAULT_POSTS: FORMATION_DEFAULT_POSTS,
+    formationDefaultCabinet: formationDefaultCabinet,
     correction: correction,
     ABILITY_CALIBRATION: ABILITY_CALIBRATION,
     rawAbilityScore: rawAbilityScore,
