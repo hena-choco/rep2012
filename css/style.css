@@ -17,6 +17,36 @@ button { cursor: pointer; }
 .slider-row .val { font-variant-numeric: tabular-nums; font-size: 13px; }
 input[type=range] { width: 100%; }
 
+/* 支持率画面: 政党ごとのカード（支持率・固定票割合・思想座標） */
+.support-card { background: #fff; border-radius: 6px; padding: 6px 14px 10px; margin-bottom: 10px; }
+.support-card .slider-row { padding: 4px 0; margin-bottom: 0; border-radius: 0; }
+.support-card .support-main { grid-template-columns: 130px 1fr 300px; }
+.support-card .sub-row { grid-template-columns: 130px 1fr 170px; }
+.support-card .shoha-row { grid-template-columns: 130px 1fr 270px; }
+.support-card .coord-row { grid-template-columns: 130px 110px 1fr 150px 44px; }
+.support-card .sub-name { font-weight: normal; font-size: 13px; color: #1a5276; }
+.support-card .coords-title { font-size: 13px; font-weight: bold; color: #1a5276; margin-top: 8px; }
+.support-card .coord-low, .support-card .coord-high { font-size: 11px; color: #616a6b; white-space: nowrap; }
+.support-card .coord-high { text-align: right; }
+.support-card .coord-val { text-align: right; font-weight: bold; }
+.support-card .coords-none { margin: 6px 0 2px; }
+@media (max-width: 860px) {
+  .support-card .support-main, .support-card .sub-row { grid-template-columns: 110px 1fr; }
+  .support-card .coord-row { grid-template-columns: 110px 1fr 44px; }
+  .support-card .coord-low, .support-card .coord-high { display: none; }
+}
+
+/* 候補者調整: 不出馬候補の票の譲渡先・移転率 */
+.transfer-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: #eaf2f8; border-left: 3px solid #1a5276; border-radius: 3px;
+  padding: 5px 10px; margin: 2px 0 6px 46px; font-size: 13px; }
+.transfer-row .transfer-label { font-weight: bold; color: #1a5276; white-space: nowrap; }
+.transfer-row select { font-size: 13px; padding: 2px; max-width: 100%; }
+.transfer-row .transfer-rate { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.transfer-row .transfer-rate input[type=range] { width: 140px; }
+.transfer-row .transfer-rate-val { font-weight: bold; font-variant-numeric: tabular-nums; min-width: 3em; }
+.transfer-row button { font-size: 12px; padding: 2px 8px; }
+
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .toolbar input[type=search] { padding: 6px 10px; min-width: 240px; }
 #swap-banner { background: #eaf2f8; border: 1px solid #1a5276; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
