@@ -19,7 +19,7 @@ input[type=range] { width: 100%; }
 
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .toolbar input[type=search] { padding: 6px 10px; min-width: 240px; }
-#swap-banner { background: #fcf3cf; border: 1px solid #d4ac0d; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
+#swap-banner { background: #eaf2f8; border: 1px solid #1a5276; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
 
 .district { background: #fff; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px; }
 .district h4 { margin: 0 0 6px; font-size: 15px; }
@@ -29,10 +29,10 @@ input[type=range] { width: 100%; }
 .party-tag { border-radius: 3px; padding: 1px 7px; font-size: 12px; }
 .cand-row .meta { color: #616a6b; font-size: 12px; }
 .cand-row .ops { margin-left: auto; display: flex; gap: 4px; }
-.cand-row.pr-tie { background: #fef9e7; border-left: 3px solid #d4ac0d; padding-left: 6px; }
-.pr-tie-badge { background: #d4ac0d; color: #fff; border-radius: 3px;
+.cand-row.pr-tie { background: #eaf2f8; border-left: 3px solid #1a5276; padding-left: 6px; }
+.pr-tie-badge { background: #1a5276; color: #fff; border-radius: 3px;
   padding: 1px 7px; font-size: 12px; font-weight: bold; white-space: nowrap; }
-.concurrent-badge { background: #6a1b9a; color: #fff; border-radius: 3px;
+.concurrent-badge { background: #1a5276; color: #fff; border-radius: 3px;
   padding: 1px 7px; font-size: 12px; font-weight: bold; white-space: nowrap; }
 .cand-row .ops button { font-size: 12px; padding: 2px 8px; }
 
@@ -61,7 +61,7 @@ select.cabinet-select { min-width: 220px; padding: 4px; }
 #ticker-label { background: #c0392b; font-weight: bold; padding: 10px 14px; white-space: nowrap; }
 #ticker-text { padding: 10px 14px; font-size: 16px; font-weight: bold; }
 #ticker-text.flash { animation: ticker-flash 0.8s ease-out; }
-@keyframes ticker-flash { from { background: #7d6608; } to { background: transparent; } }
+@keyframes ticker-flash { from { background: #1a5276; } to { background: transparent; } }
 .counting-layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
 @media (max-width: 860px) { .counting-layout { grid-template-columns: 1fr; } }
 #counting-map { background: #fff; border-radius: 8px; padding: 10px 12px; }
@@ -77,7 +77,7 @@ select.cabinet-select { min-width: 220px; padding: 4px; }
 .district-cell .cell-num { font-size: 13px; font-weight: bold; line-height: 1.1; }
 .district-cell .cell-name { font-size: 10px; line-height: 1.15; word-break: break-all; }
 .district-cell.uncalled { background: #eceff1; }
-.district-cell.just-called { outline: 3px solid #1c2833; outline-offset: 1px; }
+.district-cell.just-called { outline: 3px solid #1a5276; outline-offset: 1px; }
 #counting-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12px; }
 #counting-legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 #counting-legend .uncalled-swatch { background: #eceff1; border: 1px solid #bdc3c7; }
