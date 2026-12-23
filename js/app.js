@@ -1,4 +1,4 @@
-/* 衆議院議員選挙シミュレーター2012 UI */
+/* 2012衆議院議員選挙シミュレーター UI */
 (function () {
   "use strict";
   var data = window.SIM_DATA;

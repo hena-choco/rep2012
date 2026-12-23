@@ -1,4 +1,4 @@
-/* 衆議院議員選挙シミュレーター2012 - 開票エンジン (v1)
+/* 2012衆議院議員選挙シミュレーター - 開票エンジン (v1)
  * ブラウザ (window.SimEngine) と Node (module.exports) の両方で使える。
  *
  * 得票モデル（史実校正済み）:
@@ -48,7 +48,7 @@
 
   // 政党カラーは指定色に統一（背景が政党カラーの要素の文字色は全政党 #fff）
   var DISPLAY_GROUPS = [
-    { id: "ldp", name: "自民党", color: "#4CA780", text: "#fff" },
+    { id: "ldp", name: "自民党", color: "#357945", text: "#fff" },
     { id: "dpj", name: "民主党", color: "#BC3533", text: "#fff" },
     { id: "ishin", name: "日本維新の会", color: "#8BC34A", text: "#fff" },
     { id: "komei", name: "公明党", color: "#F06292", text: "#fff" },
@@ -57,7 +57,7 @@
     { id: "jcp", name: "共産党", color: "#7957DA", text: "#fff" },
     { id: "sdp", name: "社民党", color: "#4FC3F7", text: "#fff" },
     { id: "daichi", name: "新党大地", color: "#2E7D32", text: "#fff" },
-    { id: "pnp", name: "国民新党", color: "#D08C3F", text: "#fff" },
+    { id: "pnp", name: "国民新党", color: "#FFA500", text: "#fff" },
     { id: "shoha", name: "諸派", color: "#757575", text: "#fff" },
     { id: "ind", name: "無所属", color: "#BDBDBD", text: "#fff" }
   ];

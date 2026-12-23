@@ -20,9 +20,9 @@ function check(label, cond, detail = "") {
 
 // 政党カラー・表示名
 const expectedColors = {
-  ldp: "#4CA780", dpj: "#BC3533", ishin: "#8BC34A", komei: "#F06292",
+  ldp: "#357945", dpj: "#BC3533", ishin: "#8BC34A", komei: "#F06292",
   your: "#4598DA", mirai: "#49A25A", jcp: "#7957DA", ind: "#BDBDBD",
-  sdp: "#4FC3F7", daichi: "#2E7D32", pnp: "#D08C3F", shoha: "#757575",
+  sdp: "#4FC3F7", daichi: "#2E7D32", pnp: "#FFA500", shoha: "#757575",
 };
 check("政党カラー統一",
   engine.DISPLAY_GROUPS.every((g) => g.color === expectedColors[g.id]));
