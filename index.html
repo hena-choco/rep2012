@@ -33,13 +33,11 @@
        同一人物を複数ポストに任命して兼任させることもできます。
        閣僚は解散前の衆議院議員479人・参議院議員242人（＋民間人の森本敏）から
        自由に選べます。連立の組み合わせも布陣で表現できます。</p>
-    <p>閣僚の経験・能力は選挙結果に影響します。能力値はIQに類似した
-       平均100・標準偏差15の尺度で、当選回数・地方経験・閣僚級経験・推薦支持等から
-       算出した経験スコアを解散前衆参議員721人の分布で標準化したものです。
-       布陣の平均能力が史実内閣を上回れば
-       その政党の得票にプラス、下回ればマイナスの補正が掛かります。
-       閣僚本人の選挙区にも補正が掛かります。史実どおりの布陣では補正は
-       ちょうど1.0で、結果は史実どおり（自民294・民主57・日本維新の会54・公明31…）になります。</p>
+    <p>内閣の布陣は選挙結果に影響しません。布陣への評価は支持率スライダーで
+       表現してください。議員ピッカーでは各議員の当選回数・年齢と、略歴から抽出した
+       特性タグ（閣僚経験・党役員経験・地方首長経験・官僚出身・民間出身・専門分野など）を
+       確認でき、特性タグで絞り込むこともできます。
+       何も変更しなければ結果は史実どおり（自民294・民主57・日本維新の会54・公明31…）になります。</p>
     <div id="cabinet-effect"></div>
     <div id="pre-cabinet"></div>
     <h3>設定の保存・共有</h3>
@@ -120,7 +118,9 @@
     <h2>議員データ（参照）</h2>
     <p>解散直前の衆議院議員479人と、2012年12月時点の参議院議員242人です。
        内閣編成・組閣の閣僚候補プールとしても使われます。
-       能力値は平均100・標準偏差15の尺度です。</p>
+       当選回数は解散前時点（参院は参院当選回数）、年齢は2012年時点の概算
+       （参院は参院選時点の年齢から換算）です。特性タグは略歴から抽出したもので、
+       衆院は2012年総選挙時点、参院は2007年／2010年参院選時点の略歴に基づきます。</p>
     <div class="toolbar">
       <select id="member-house">
         <option value="house">衆議院（解散前・479人）</option>
@@ -129,10 +129,14 @@
       <input id="member-search" type="search" placeholder="氏名・選挙区で検索">
       <select id="member-group-filter"><option value="">全会派</option></select>
       <select id="member-party-filter"><option value="">全政党</option></select>
+      <select id="member-tag-filter"><option value="">全特性タグ</option></select>
       <select id="member-sort">
-        <option value="ability-desc">能力値の高い順</option>
-        <option value="ability-asc">能力値の低い順</option>
         <option value="name">氏名順</option>
+        <option value="party">政党順</option>
+        <option value="wins-desc">当選回数の多い順</option>
+        <option value="wins-asc">当選回数の少ない順</option>
+        <option value="age-desc">年齢の高い順</option>
+        <option value="age-asc">年齢の若い順</option>
       </select>
       <span id="member-note"></span>
     </div>
@@ -235,13 +239,14 @@
       <select id="picker-party"><option value="">全政党</option></select>
       <select id="picker-caucus"><option value="">全会派</option></select>
       <input id="picker-constituency" type="search" placeholder="選挙区で検索">
-      <label>能力値 <input id="picker-ability-min" type="number" placeholder="下限" style="width:5em">
-        〜 <input id="picker-ability-max" type="number" placeholder="上限" style="width:5em"></label>
+      <select id="picker-tag"><option value="">全特性タグ</option></select>
       <select id="picker-sort">
-        <option value="ability-desc">能力値の高い順</option>
-        <option value="ability-asc">能力値の低い順</option>
         <option value="name">氏名順</option>
         <option value="party">政党順</option>
+        <option value="wins-desc">当選回数の多い順</option>
+        <option value="wins-asc">当選回数の少ない順</option>
+        <option value="age-desc">年齢の高い順</option>
+        <option value="age-asc">年齢の若い順</option>
       </select>
       <span id="picker-note"></span>
     </div>

@@ -13,35 +13,23 @@
  *   地方経験タグ数×0.02 (上限3)、推薦支持あり+0.05、
  *   略歴に「大臣」「首相」を含む場合+0.06。
  *
- * 能力値（IQ類似尺度）:
- *   経験スコア（rawAbilityScore）を解散前衆院479人・参院242人（計721人）の
- *   分布で標準化し、平均100・標準偏差15の尺度にしたもの。
- *   経験スコア = 現職10 / 元職6 / 新人0 + 当選回数×1.6（上限12回）
- *     + 地方経験タグ数×1.5（上限3）+ 推薦支持1
- *     + 略歴の役職段階（首相14 / 大臣・長官10 / 委員長・党代表・幹事長等7 /
- *       副大臣・政務官・知事・市長・教授5 / 秘書1）。
- *   参院議員も衆院議員と同じ定義で算出する（現職10 + 参院当選回数×1.6
- *   （上限12回、落選後繰上当選で表示がない新顔は1回）+ 地方経験・推薦・
- *   略歴の役職段階）。参院プロフィールは朝日2010参院選（2016年改選組）・
- *   2007参院選（2013年改選組）の候補者詳細が出典で、略歴は当該選挙時点。
- *   解散前衆院議員のうち2012年不出馬でプロフィールがない議員は
- *   現職平均の当選5回で代替する。
- *   校正定数は721人の経験スコアの平均21.919・標準偏差6.844。
- *   候補者にも同じ尺度を適用する（新人候補は平均より低くなる）。
+ * 内閣布陣と選挙結果:
+ *   解散前の内閣布陣（誰を閣僚にするか）は選挙結果に影響しない。
+ *   布陣への評価は支持率スライダーで利用者が表現する。
+ *   候補者個人の得票補正（現職・当選回数・閣僚経験など本人の経歴による
+ *   correction）は史実再現の校正として残す。
  *
- * 解散前の内閣布陣の補正（cabinetFactors / 閣僚本人の選挙区補正）:
- *   大臣ポストは兼任可能で、史実内閣は28ポストを19人が兼任する形で表す。
- *   補正計算では兼任者をポスト数ではなく1人として数える（平均能力値・
- *   政党別閣僚数とも「人」ベース）。
- *   政党への補正 = 1 + 0.0035 × (自党閣僚の平均能力値 − 基準能力値)
- *     × √(自党閣僚数（人数）÷ 史実閣僚総数19人)。閣僚を総入れ替えしても
- *     補正は概ね ±20% の範囲に収まる。
- *   基準能力値は、史実内閣に閣僚がいた政党はその政党の史実閣僚の平均能力値、
- *   いなかった政党は史実内閣全体の平均能力値。
- *   閣僚本人の選挙区補正 = (1 + 0.0008×(能力値−50)) を、史実閣僚については
- *   史実時点の同係数で割る。したがってデフォルトの史実内閣（野田第3次改造内閣、
- *   解散時点の布陣）では全補正がちょうど 1.0 になり史実再現を壊さず、
- *   布陣を変更した分だけ結果が動く。
+ * 特性タグ（traitTags）:
+ *   議員ピッカー・プロフィール表示用に、略歴（career）と地方経験
+ *   （localExperience）から閣僚経験・党役員経験・地方首長経験・官僚出身・
+ *   民間出身・専門分野などを抽出する。略歴に根拠がないタグは付けない。
+ *   衆院候補者の略歴は2012年総選挙時点、参院議員の略歴は2007年／2010年
+ *   参院選時点のものである。タグは表示・絞り込み専用で、得票計算には使わない。
+ *
+ * 内閣構成サマリー（cabinetSummary）:
+ *   内閣編成・組閣画面に平均年齢・初入閣人数・閣僚経験者人数・参院議員人数
+ *   などを事実として表示するための集計。兼任者は1人として数える。
+ *   点数化はせず、選挙結果にも影響しない。
  */
 (function (global) {
   "use strict";
@@ -247,146 +235,204 @@
     });
   }
 
-  // ---- 能力値（平均100・標準偏差15のIQ類似尺度）----
-  var ABILITY_CALIBRATION = { meanRaw: 21.91886269070735, sdRaw: 6.844221011812715 };
+  // ---- 特性タグ（略歴から抽出。表示・絞り込み専用）----
+  // タグは略歴に根拠がある場合のみ付ける。判定できない人には付けない。
+  var TRAIT_TAGS = [
+    { id: "pm", label: "首相経験" },
+    { id: "minister", label: "閣僚経験" },
+    { id: "viceMinister", label: "副大臣・政務官経験" },
+    { id: "partyOfficer", label: "党役員経験" },
+    { id: "localChief", label: "地方首長経験" },
+    { id: "localAssembly", label: "地方議員経験" },
+    { id: "bureaucrat", label: "官僚出身" },
+    { id: "localOfficial", label: "地方公務員出身" },
+    { id: "private", label: "民間出身" },
+    { id: "secretary", label: "秘書出身" },
+    { id: "lawyer", label: "弁護士" },
+    { id: "doctor", label: "医師・歯科医師" },
+    { id: "scholar", label: "学者・大学教員" },
+    { id: "media", label: "メディア出身" },
+    { id: "union", label: "労働組合出身" },
+    { id: "selfDefense", label: "自衛官出身" },
+    { id: "specFinance", label: "専門：財務・金融" },
+    { id: "specForeign", label: "専門：外交" },
+    { id: "specDefense", label: "専門：防衛" },
+    { id: "specHealth", label: "専門：厚生労働" },
+    { id: "specAgriculture", label: "専門：農林水産" },
+    { id: "specTransport", label: "専門：国土交通" },
+    { id: "specEducation", label: "専門：文教・科学技術" },
+    { id: "specEconomy", label: "専門：経済産業" },
+    { id: "specInternal", label: "専門：総務・自治" },
+    { id: "specJustice", label: "専門：法務" },
+    { id: "specEnvironment", label: "専門：環境" },
+    { id: "specCabinet", label: "専門：内閣・行政改革" }
+  ];
+  var TRAIT_TAG_LABEL = {};
+  TRAIT_TAGS.forEach(function (t) { TRAIT_TAG_LABEL[t.id] = t.label; });
 
-  function careerTier(career) {
-    var c = career || "";
-    if (/(首相|総理)/.test(c)) return 14;
-    if (/(大臣|長官)/.test(c)) return 10;
-    if (/(委員長|党代表|代表・|幹事長|政調会長)/.test(c)) return 7;
-    if (/(副大臣|政務官|知事|市長|教授)/.test(c)) return 5;
-    if (/秘書/.test(c)) return 1;
-    return 0;
+  // 略歴を役職トークンに分割する（例: "首相〈元〉財務相・党幹事長代理"）
+  function careerTokens(career) {
+    return String(career || "").split(/[・〈〉]/)
+      .map(function (t) { return t.trim(); }).filter(Boolean);
   }
 
-  // 経験スコア。input: {status, houseWins, localExperience, recommendation,
-  //   career, house:"house"|"senate", termEndYear, incumbent}
-  function rawAbilityScore(input) {
-    input = input || {};
-    var score;
-    if (input.house === "senate") {
-      var sWins = typeof input.senateWins === "number" ? input.senateWins
-        : typeof input.houseWins === "number" ? input.houseWins : 1;
-      score = 10 + Math.min(sWins, 12) * 1.6;
-    } else {
-      score = input.status === "前" || input.incumbent ? 10
-        : input.status === "元" ? 6 : 0;
-      var wins = typeof input.houseWins === "number" ? input.houseWins
-        : input.incumbent ? 5 : 0; // 不出馬現職は現職平均の当選5回で代替
-      score += Math.min(wins, 12) * 1.6;
+  // 閣僚ポスト（首相・副総理・大臣・○○相・官房長官・閣僚級の庁長官・
+  // 国家公安委員長）のトークンか。副大臣・大臣政務官・秘書官・補佐官・
+  // 「次の内閣」ポストは閣僚ではない。
+  var CABINET_CHIEF_RE = /(官房長官|防衛庁長官|科学技術庁長官|科技庁長官|経済企画庁長官|経企庁長官|総務庁長官|国土庁長官|環境庁長官|北海道開発庁長官|沖縄開発庁長官|行政管理庁長官|国家公安委員長)$/;
+  function isCabinetToken(t) {
+    if (/次の内閣/.test(t)) return false;
+    if (/(副大臣|大臣政務官|政務次官|秘書官|補佐官|大臣官房|副長官)/.test(t)) return false;
+    if (t === "首相" || t === "副総理" || /内閣総理大臣$/.test(t)) return true;
+    if (/大臣/.test(t)) return true;
+    if (CABINET_CHIEF_RE.test(t)) return true;
+    if (/相$/.test(t) && t.length >= 2) return true; // 外相・財務相・厚労相など
+    return false;
+  }
+  function isPmToken(t) {
+    return t === "首相" || /内閣総理大臣$/.test(t);
+  }
+
+  // 専門分野の判定元になるトークン（大臣・副大臣・政務官・国会の委員長・
+  // 省庁の官僚ポスト）。党の総務会長など分野と無関係な役職は除く。
+  function isSpecialtySourceToken(t) {
+    if (/次の内閣/.test(t)) return false;
+    if (/(秘書官|補佐官|総務会長|総務副会長)/.test(t)) return false;
+    return /(大臣|副大臣|政務官|政務次官|委員長|省|庁|長官)/.test(t) || /相$/.test(t);
+  }
+  var SPECIALTY_RULES = [
+    ["specFinance", /(財務|大蔵|金融|国税|蔵相|銀行局)/],
+    ["specForeign", /(外務|外相|外交)/],
+    ["specDefense", /(防衛|安全保障)/],
+    ["specHealth", /(厚労|厚生|労働|労相|厚相)/],
+    ["specAgriculture", /(農水|農林|林野|水産)/],
+    ["specTransport", /(国交|国土交通|建設|運輸)/],
+    ["specEducation", /(文科|文部|文教|科技|科学技術|文相)/],
+    ["specEconomy", /(経産|経済産業|通産|資源エネルギー)/],
+    ["specInternal", /(総務|自治|郵政)/],
+    ["specJustice", /(法務|法相|司法)/],
+    ["specEnvironment", /環境/],
+    ["specCabinet", /(内閣府|官房長官|国家戦略|行政刷新|行革|公務員制度改革|規制改革)/]
+  ];
+
+  var PREFECTURE_RE = /(県|府|都|道|市|区|地区|支部|総支部)/;
+  function isPartyOfficerToken(t) {
+    // 県連・府連など地方組織の役職は除く（党県代表・大阪府副幹事長など）
+    if (PREFECTURE_RE.test(t)) return false;
+    if (/(幹事長|政調会長|政調副会長|総務会長|国対委員長|国対副委員長|国会対策委員長|国会対策副委員長|選対委員長|選挙対策委員長|書記長|書記局長|副総裁|党首|代表幹事|党委員長|党副委員長|党総裁)/.test(t)) return true;
+    if (/(党代表|代表代行|副代表)/.test(t)) return true;
+    if (/^(民主党|生活|自由党|新進党|新生党|国民新党|みんなの党|日本維新の会|公明党|社会民主党|日本共産党)代表$/.test(t)) return true;
+    if (/党(政策|広報|組織|女性|企業団体|国民運動|財務|選挙対策|国会対策).*(委員長|副委員長)/.test(t)) return true;
+    return false;
+  }
+
+  function isBureaucratToken(t) {
+    if (/(官房長官|官房副長官|防衛庁長官|科学技術庁長官|科技庁長官|経済企画庁長官|経企庁長官|総務庁長官|環境庁長官|林野庁長官)$/.test(t) &&
+        !/職員/.test(t)) {
+      // 閣僚級の庁長官は政治任用であり官僚出身の根拠にしない。
+      // 林野庁長官のような官僚ポストは下の省庁パターンで拾う。
+      if (!/林野庁長官/.test(t)) return false;
     }
-    var local = input.localExperience ? input.localExperience.length : 0;
-    score += Math.min(local, 3) * 1.5;
-    if (input.recommendation) score += 1;
-    score += careerTier(input.career);
-    return score;
+    if (/(省|庁)職員/.test(t)) return true;
+    if (/事務次官|技監/.test(t)) return true;
+    if (/(省|庁|内閣官房|内閣府|警察庁|国税庁|金融庁|消防庁).*(職員|局長|課長|室長|審議官|参事官|企画官|主計官|研究所長|専門官|長官)/.test(t)) return true;
+    if (/国税局職員/.test(t)) return true;
+    return false;
   }
 
-  function abilityFromRaw(raw) {
-    return 100 + 15 * (raw - ABILITY_CALIBRATION.meanRaw) / ABILITY_CALIBRATION.sdRaw;
-  }
-
-  // 候補者プロフィールから能力値を算出する
-  function candidateAbility(profile) {
-    if (!profile) return abilityFromRaw(rawAbilityScore({}));
-    return abilityFromRaw(rawAbilityScore(profile));
-  }
-
-  // 解散前衆院議員・参院議員の能力値。member はデータの議員レコード、
-  // profile は候補者プロフィール（あれば）。
-  function memberAbility(member, profile, house) {
-    if (house === "senate") {
-      return abilityFromRaw(rawAbilityScore({
-        house: "senate",
-        senateWins: profile && typeof profile.senateWins === "number"
-          ? profile.senateWins : undefined,
-        localExperience: profile && profile.localExperience,
-        recommendation: profile && profile.recommendation,
-        career: profile && profile.career
-      }));
+  // profile: {career, localExperience}（候補者・参院プロフィール共通）
+  // 戻り値: タグIDの配列（TRAIT_TAGS の順）
+  function traitTags(profile) {
+    if (!profile) return [];
+    var tokens = careerTokens(profile.career);
+    var local = profile.localExperience || [];
+    var found = {};
+    function any(re, excludeRe) {
+      return tokens.some(function (t) {
+        return re.test(t) && !(excludeRe && excludeRe.test(t));
+      });
     }
-    if (profile) return candidateAbility(profile);
-    return abilityFromRaw(rawAbilityScore({ incumbent: true }));
+    if (tokens.some(isPmToken)) found.pm = true;
+    if (tokens.some(isCabinetToken)) found.minister = true;
+    if (any(/(副大臣|大臣政務官|政務次官)/, /秘書官/)) found.viceMinister = true;
+    if (tokens.some(isPartyOfficerToken)) found.partyOfficer = true;
+    // 地方経験タグ（localExperience）は「副知事」から「知事」を拾う等の
+    // 部分一致を含むため、首長・地方議員は略歴トークンで判定する。
+    // 略歴がない場合のみ地方経験タグを補助に使う。
+    if (any(/(知事|市長|町長|村長|区長)/, /(副知事|副市長|秘書)/) ||
+        (!tokens.length && local.some(function (x) {
+          return /^(知事|市長|町長|村長|区長)$/.test(x); }))) found.localChief = true;
+    if (any(/(市議|町議|村議|区議|県議|府議|都議|道議)/, /秘書/) ||
+        (!tokens.length && local.some(function (x) {
+          return /^(市議|町議|村議|区議|県議|府議|都議|道議)$/.test(x); }))) found.localAssembly = true;
+    if (tokens.some(isBureaucratToken)) found.bureaucrat = true;
+    if (any(/(県職員|市職員|町職員|村職員|東京都職員|市非常勤職員)$/) ||
+        any(/^(県|市|町|村|都|府|道)職員$/) ||
+        any(/(県|市|町|村).*(課長|部長|局長)$/, /(省|庁|議員|党|支部|銀行|支店)/)) found.localOfficial = true;
+    if (any(/(社員|会社員|会社役員|会社長|会社顧問|会社専務|会社常務|取締役|銀行員|商社|経営者|会社経営)/,
+            /(日本銀行員|アジア開発銀行)/) ||
+        any(/社長$/, /(党|議員)/)) found.private = true;
+    if (any(/秘書/, /(秘書官|秘書専門官)/)) found.secretary = true;
+    if (any(/弁護士/)) found.lawyer = true;
+    if (any(/(医師|歯科医)/, /(獣医師|派遣)/)) found.doctor = true;
+    if (any(/(教授|准教授|助教授|大学講師)/)) found.scholar = true;
+    if (any(/(記者|アナウンサー|キャスター)/)) found.media = true;
+    if (any(/(労組|労連|総連|自治労|日教組|労働組合)/) ||
+        any(/連合.*(顧問|会長|副会長|役員|委員|書記)/,
+            /(ＰＴＡ|商工|幼稚園|農業協同組合|生協|民族)/)) found.union = true;
+    if (any(/自衛官/)) found.selfDefense = true;
+    var specTokens = tokens.filter(isSpecialtySourceToken);
+    SPECIALTY_RULES.forEach(function (rule) {
+      if (specTokens.some(function (t) { return rule[1].test(t); })) found[rule[0]] = true;
+    });
+    return TRAIT_TAGS.filter(function (t) { return found[t.id]; })
+      .map(function (t) { return t.id; });
+  }
+  function traitTagLabels(profile) {
+    return traitTags(profile).map(function (id) { return TRAIT_TAG_LABEL[id]; });
   }
 
-  // 閣僚の能力値。entry は {name, group, candidateId?, houseWins?, career?,
-  //   status?, house?, termEndYear?, localExperience?, ability?}
-  function ministerAbility(entry, profiles, senateProfiles) {
-    if (!entry) return 100;
-    if (typeof entry.ability === "number") return entry.ability;
-    if (entry.senateId && senateProfiles && senateProfiles[entry.senateId]) {
-      return memberAbility({ id: entry.senateId },
-        senateProfiles[entry.senateId], "senate");
-    }
-    var p = (entry.candidateId && profiles && profiles[entry.candidateId]) || null;
-    if (p && !entry.house && typeof entry.houseWins !== "number" && !entry.career) {
-      return candidateAbility(p);
-    }
-    return abilityFromRaw(rawAbilityScore({
-      status: entry.status || (p && p.status),
-      houseWins: typeof entry.houseWins === "number" ? entry.houseWins
-        : p && typeof p.houseWins === "number" ? p.houseWins : undefined,
-      localExperience: entry.localExperience || (p && p.localExperience),
-      recommendation: p && p.recommendation,
-      career: entry.career || (p && p.career),
-      house: entry.house, senateWins: entry.senateWins
-    }));
+  // 閣僚経験の有無。略歴がなければ null（判定できない）。
+  function hasCabinetExperience(profile) {
+    if (!profile || !profile.career) return null;
+    return careerTokens(profile.career).some(isCabinetToken);
   }
 
-  // 内閣布陣から政党別補正係数を算出する。史実内閣では全政党 1.0 になる。
-  // 兼任者はポスト数ではなく1人として数える（平均能力値・閣僚数とも人数ベース）。
-  function cabinetFactors(lineup, profiles, senateProfiles) {
-    var histByGroup = {}, histSum = 0;
-    var histMinisters = uniqueMinisters(HISTORICAL_CABINET);
-    histMinisters.forEach(function (e) {
-      var a = ministerAbility(e, profiles, senateProfiles);
-      histSum += a;
-      (histByGroup[e.group] = histByGroup[e.group] || []).push(a);
+  // 内閣構成サマリー。lineup は {post, name} または {post, member} の配列。
+  // infoByName: 氏名 -> {age（2012年時点・不明はnull）, house（"衆"|"参"|"民間"|null）,
+  //   cabinetExperience（true|false|null）}
+  // 兼任者は1人として数える。空席は数えない。
+  function cabinetSummary(lineup, infoByName) {
+    var people = uniqueMinisters(lineup).filter(function (e) {
+      return e && (e.name || e.member);
     });
-    var reference = histSum / histMinisters.length;
-    var baseline = {};
-    DISPLAY_GROUPS.forEach(function (g) {
-      var arr = histByGroup[g.id];
-      baseline[g.id] = arr ? arr.reduce(function (x, y) { return x + y; }, 0) / arr.length
-                           : reference;
+    var ageSum = 0, ageKnown = 0, experienced = 0, experienceKnown = 0;
+    var house = 0, senate = 0, otherHouse = 0;
+    people.forEach(function (e) {
+      var info = (infoByName && infoByName[e.name || e.member]) || {};
+      if (typeof info.age === "number" && isFinite(info.age)) {
+        ageSum += info.age; ageKnown++;
+      }
+      if (info.cabinetExperience === true || info.cabinetExperience === false) {
+        experienceKnown++;
+        if (info.cabinetExperience) experienced++;
+      }
+      if (info.house === "衆") house++;
+      else if (info.house === "参") senate++;
+      else otherHouse++;
     });
-    var deviation = {}, counts = {};
-    DISPLAY_GROUPS.forEach(function (g) { deviation[g.id] = 0; counts[g.id] = 0; });
-    uniqueMinisters(lineup).forEach(function (e) {
-      if (!e || !e.name) return;
-      var g = e.group || "ind";
-      if (typeof deviation[g] !== "number") { deviation[g] = 0; counts[g] = 0; }
-      deviation[g] += ministerAbility(e, profiles, senateProfiles) - (baseline[g] || reference);
-      counts[g]++;
-    });
-    var factors = {};
-    DISPLAY_GROUPS.forEach(function (g) {
-      var n = counts[g.id] || 0;
-      factors[g.id] = n === 0 ? 1
-        : 1 + 0.0035 * (deviation[g.id] / n) * Math.sqrt(n / HISTORICAL_MINISTER_COUNT);
-    });
-    return { factors: factors, baseline: baseline, reference: reference,
-             deviation: deviation, counts: counts };
-  }
-
-  // 閣僚本人の選挙区補正。史実閣僚が史実どおり在任していれば 1.0。
-  function ministerDistrictFactors(lineup, profiles, senateProfiles) {
-    var hist = {};
-    uniqueMinisters(HISTORICAL_CABINET).forEach(function (e) {
-      if (e.candidateId) hist[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles, senateProfiles) - 100);
-    });
-    var current = {};
-    uniqueMinisters(lineup).forEach(function (e) {
-      if (e && e.candidateId)
-        current[e.candidateId] = 1 + 0.0005 * (ministerAbility(e, profiles, senateProfiles) - 100);
-    });
-    var out = {};
-    Object.keys(hist).forEach(function (id) { out[id] = (current[id] || 1) / hist[id]; });
-    Object.keys(current).forEach(function (id) {
-      if (!(id in out)) out[id] = current[id];
-    });
-    return out;
+    return {
+      posts: (lineup || []).filter(function (e) { return e && (e.name || e.member); }).length,
+      people: people.length,
+      ageKnown: ageKnown,
+      averageAge: ageKnown ? ageSum / ageKnown : null,
+      cabinetExperienced: experienced,
+      firstTime: experienceKnown - experienced,
+      experienceKnown: experienceKnown,
+      house: house,
+      senate: senate,
+      otherHouse: otherHouse
+    };
   }
 
   /**
@@ -485,10 +531,9 @@
    *                                        // prRanks がない旧形式設定では、並び順の
    *                                        // 位置（1始まり）を順位として扱い、
    *                                        // 従来の挙動をそのまま再現する
-   *   cabinetLineup: [{post,name,group,candidateId?,...}] // 解散前の内閣布陣
-   *                                        // 1ポスト1行。同一人物の複数行は兼任で、
-   *                                        // 補正計算では1人として数える。
-   *                                        // 省略時は史実内閣（補正なしと等価）
+   *   cabinetLineup: 解散前の内閣布陣。選挙結果には影響しないため
+   *                                        // simulate では使わない（旧設定互換のため
+   *                                        // 渡されても無視する）
    * }
    * data: {constituencies, proportionalLists, blocks, profiles}
    */
@@ -503,14 +548,11 @@
     var prOrder = state.prOrder || {};
     var prRanks = state.prRanks || {};
     var profiles = data.profiles || {};
-    var cabinetLineup = state.cabinetLineup || HISTORICAL_CABINET;
-    var cabFactors = cabinetFactors(cabinetLineup, profiles, data.senateProfiles).factors;
-    var ministerFactors = ministerDistrictFactors(cabinetLineup, profiles, data.senateProfiles);
 
+    // 得票に掛かるのは支持率変化率のみ。内閣布陣は選挙結果に影響しない。
     function factor(party) {
       var g = PARTY_TO_GROUP[party] || "shoha";
-      var f = typeof factors[g] === "number" ? factors[g] : 1.0;
-      return f * (typeof cabFactors[g] === "number" ? cabFactors[g] : 1.0);
+      return typeof factors[g] === "number" ? factors[g] : 1.0;
     }
 
     var blockById = {};
@@ -579,8 +621,7 @@
           var blk = blockById[d.proportionalBlock];
           base = blk && blk.baseShares[c.party] ? blk.baseShares[c.party] : 1.0;
         }
-        var share = base * correction(c, profiles[c.id]) * factor(c.party) *
-          (typeof ministerFactors[c.id] === "number" ? ministerFactors[c.id] : 1.0);
+        var share = base * correction(c, profiles[c.id]) * factor(c.party);
         return { candidate: c, share: share };
       });
       rows.sort(function (a, b) { return b.share - a.share; });
@@ -735,8 +776,7 @@
       blockResults: blockResults,
       candResult: candResult,
       prWinners: prWinners,
-      tally: tally,
-      cabinetFactors: cabFactors
+      tally: tally
     };
   }
 
@@ -754,14 +794,12 @@
     FORMATION_DEFAULT_POSTS: FORMATION_DEFAULT_POSTS,
     formationDefaultCabinet: formationDefaultCabinet,
     correction: correction,
-    ABILITY_CALIBRATION: ABILITY_CALIBRATION,
-    rawAbilityScore: rawAbilityScore,
-    abilityFromRaw: abilityFromRaw,
-    candidateAbility: candidateAbility,
-    memberAbility: memberAbility,
-    ministerAbility: ministerAbility,
-    cabinetFactors: cabinetFactors,
-    ministerDistrictFactors: ministerDistrictFactors,
+    TRAIT_TAGS: TRAIT_TAGS,
+    TRAIT_TAG_LABEL: TRAIT_TAG_LABEL,
+    traitTags: traitTags,
+    traitTagLabels: traitTagLabels,
+    hasCabinetExperience: hasCabinetExperience,
+    cabinetSummary: cabinetSummary,
     pmElection: pmElection,
     PM_COALITION_DEFAULTS: PM_COALITION_DEFAULTS,
     simulate: simulate

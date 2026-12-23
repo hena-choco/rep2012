@@ -1,4 +1,4 @@
-// 内閣布陣の補正と首班指名選挙の検証
+// 内閣布陣（選挙結果に影響しないこと）・特性タグ・構成サマリー・首班指名選挙の検証
 // 実行: node tests/cabinet.test.mjs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -31,8 +31,7 @@ check("政党カラー背景の文字色は全て白",
 check("日本維新の会の表示名",
   engine.DISPLAY_GROUPS.find((g) => g.id === "ishin").name === "日本維新の会");
 
-// 史実内閣がデフォルトで、補正は全政党ちょうど1.0
-// 兼務ポストは1ポスト1行に分割され、全28ポストを19人が兼任する
+// 史実内閣がデフォルト。兼務ポストは1ポスト1行に分割され、全28ポストを19人が兼任する
 check("史実内閣は28ポスト・19人",
   engine.HISTORICAL_CABINET.length === 28 &&
   engine.HISTORICAL_MINISTER_COUNT === 19 &&
@@ -71,38 +70,6 @@ check("旧形式の結合ポストを分割展開できる",
   expandedOld.filter((e) => e.member === "中塚一宏").length === 4 &&
   expandedOld.every((e) => !e.post.includes("・")),
   expandedOld.map((e) => `${e.post}:${e.name || e.member}`).join(" / "));
-const hist = engine.cabinetFactors(engine.HISTORICAL_CABINET, data.profiles, data.senateProfiles);
-check("史実内閣の補正係数は全政党1.0",
-  Object.values(hist.factors).every((f) => Math.abs(f - 1) < 1e-9),
-  JSON.stringify(hist.factors));
-const ministerFactors = engine.ministerDistrictFactors(engine.HISTORICAL_CABINET, data.profiles, data.senateProfiles);
-check("史実閣僚の選挙区補正は1.0",
-  Object.values(ministerFactors).every((f) => Math.abs(f - 1) < 1e-9));
-
-// 兼任者は補正計算で1人として数える: 史実内閣に岡田克也の兼任ポストを
-// 追加しても、人数・平均能力値・補正係数は変わらない
-const extraConcurrent = [
-  ...engine.HISTORICAL_CABINET,
-  { post: "内閣府特命担当大臣（兼任テスト）", name: "岡田克也", group: "dpj",
-    candidateId: "mie-3-1" },
-  { post: "内閣府特命担当大臣（兼任テスト2）", name: "中塚一宏", group: "dpj",
-    candidateId: "kanagawa-12-3" },
-];
-const extraFactors = engine.cabinetFactors(extraConcurrent, data.profiles, data.senateProfiles);
-check("兼任ポストを追加しても補正は全政党1.0のまま（人数ベース）",
-  Object.values(extraFactors.factors).every((f) => Math.abs(f - 1) < 1e-9) &&
-  extraFactors.counts.dpj === hist.counts.dpj &&
-  extraFactors.counts.pnp === hist.counts.pnp,
-  `(dpj閣僚数=${extraFactors.counts.dpj}人, pnp=${extraFactors.counts.pnp}人)`);
-// 同一人物を何ポストに任命しても、1ポストだけの場合と同じ補正になる
-const singlePost = [{ post: "副総理", name: "兼任テスト大臣", group: "dpj", ability: 130 }];
-const manyPosts = Array.from({ length: 5 }, (_, i) => ({
-  post: `ポスト${i + 1}`, name: "兼任テスト大臣", group: "dpj", ability: 130 }));
-check("同一人物の複数ポスト任命は1人分として計算される",
-  engine.cabinetFactors(singlePost, data.profiles).factors.dpj ===
-  engine.cabinetFactors(manyPosts, data.profiles).factors.dpj &&
-  engine.cabinetFactors(manyPosts, data.profiles).counts.dpj === 1);
-
 // 無変更で史実議席を完全再現
 const base = engine.simulate(data, { cabinetLineup: engine.HISTORICAL_CABINET });
 const expected = { ldp: 294, dpj: 57, ishin: 54, komei: 31, your: 18, mirai: 9,
@@ -110,43 +77,148 @@ const expected = { ldp: 294, dpj: 57, ishin: 54, komei: 31, your: 18, mirai: 9,
 check("史実内閣・無変更で史実議席を完全再現",
   Object.entries(expected).every(([g, n]) => base.tally[g].total === n),
   JSON.stringify(Object.fromEntries(Object.entries(base.tally).map(([g, t]) => [g, t.total]))));
+check("simulate の戻り値に内閣補正係数が含まれない",
+  !("cabinetFactors" in base));
 
-// 兼任ポストを追加しただけでは結果は変わらない
-const extraResult = engine.simulate(data, { cabinetLineup: extraConcurrent });
-check("兼任ポスト追加のみでは史実議席のまま",
-  Object.entries(expected).every(([g, n]) => extraResult.tally[g].total === n),
-  JSON.stringify(Object.fromEntries(
-    Object.entries(extraResult.tally).map(([g, t]) => [g, t.total]))));
+// 布陣を変更しても議席は変わらない（内閣布陣補正は廃止）
+const extraConcurrent = [
+  ...engine.HISTORICAL_CABINET,
+  { post: "内閣府特命担当大臣（兼任テスト）", name: "岡田克也", group: "dpj",
+    candidateId: "mie-3-1" },
+];
+const lineups = {
+  "兼任ポスト追加": extraConcurrent,
+  "全閣僚を新人に交代": engine.HISTORICAL_CABINET.map((m) => ({
+    ...m, name: "新人", candidateId: undefined, senateId: undefined })),
+  "自民党中心の布陣": engine.HISTORICAL_CABINET.map((m) => ({ ...m, group: "ldp" })),
+  "空席のみ": engine.HISTORICAL_CABINET.map((m) => ({ post: m.post, name: "", group: "ind" })),
+  "布陣なし（空配列）": [],
+  // 旧設定に能力値項目が残っていても壊れず、結果にも影響しない
+  "旧設定（ability項目付き）": engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 70 })),
+};
+for (const [label, lineup] of Object.entries(lineups)) {
+  const r = engine.simulate(data, { cabinetLineup: lineup });
+  check(`布陣変更で議席が変わらない: ${label}`,
+    Object.entries(expected).every(([g, n]) => r.tally[g].total === n),
+    JSON.stringify(Object.fromEntries(
+      Object.entries(r.tally).map(([g, t]) => [g, t.total]))));
+}
+// 支持率を動かせば従来どおり結果が動く（布陣への評価はスライダーで表現）
+const supportMoved = engine.simulate(data, { supportFactors: { dpj: 2.0 } });
+check("支持率変更では議席が動く（民主2倍で57議席超）",
+  supportMoved.tally.dpj.total > 57, `(57→${supportMoved.tally.dpj.total})`);
 
-// 布陣を弱くすると民主党の議席が減り、強くすると増える
-const weak = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 70, candidateId: undefined }));
-const weakResult = engine.simulate(data, { cabinetLineup: weak });
-check("弱い布陣で民主党の補正係数が1未満",
-  weakResult.cabinetFactors.dpj < 1, `(×${weakResult.cabinetFactors.dpj.toFixed(3)})`);
-check("弱い布陣で民主党の議席が減る",
-  weakResult.tally.dpj.total < 57, `(57→${weakResult.tally.dpj.total})`);
+// 能力値関連のAPIがエンジンに残っていない
+check("能力値APIが削除されている",
+  ["candidateAbility", "memberAbility", "ministerAbility", "cabinetFactors",
+   "ministerDistrictFactors", "rawAbilityScore", "abilityFromRaw",
+   "ABILITY_CALIBRATION"].every((k) => !(k in engine)));
 
-const strong = engine.HISTORICAL_CABINET.map((m) => ({ ...m, ability: 145 }));
-const strongResult = engine.simulate(data, { cabinetLineup: strong });
-check("強い布陣で民主党の補正係数が1超",
-  strongResult.cabinetFactors.dpj > 1, `(×${strongResult.cabinetFactors.dpj.toFixed(3)})`);
-check("強い布陣で民主党の議席が増える",
-  strongResult.tally.dpj.total > 57, `(57→${strongResult.tally.dpj.total})`);
+// 特性タグ抽出の代表例
+const houseProfileByName = {};
+for (const m of data.houseMembers) {
+  if (data.profiles[m.candidateId2012]) houseProfileByName[m.name] = data.profiles[m.candidateId2012];
+}
+const senateProfileByName = {};
+for (const m of data.senateMembers) senateProfileByName[m.name] = data.senateProfiles[m.id];
+function tagsOf(name) {
+  return engine.traitTags(houseProfileByName[name] || senateProfileByName[name]);
+}
+check("特性タグ: 野田佳彦は首相経験・閣僚経験・専門：財務・金融",
+  ["pm", "minister", "specFinance"].every((t) => tagsOf("野田佳彦").includes(t)),
+  engine.traitTagLabels(houseProfileByName["野田佳彦"]).join("・"));
+check("特性タグ: 岡田克也は閣僚経験・党役員経験・官僚出身（通産省職員）",
+  ["minister", "partyOfficer", "bureaucrat"].every((t) => tagsOf("岡田克也").includes(t)),
+  engine.traitTagLabels(houseProfileByName["岡田克也"]).join("・"));
+check("特性タグ: 横路孝弘は地方首長経験（道知事）・弁護士",
+  ["localChief", "lawyer"].every((t) => tagsOf("横路孝弘").includes(t)),
+  engine.traitTagLabels(houseProfileByName["横路孝弘"]).join("・"));
+check("特性タグ: 郡司彰（参院）は副大臣経験・専門：農林水産で、閣僚経験ではない",
+  tagsOf("郡司彰").includes("viceMinister") &&
+  tagsOf("郡司彰").includes("specAgriculture") &&
+  !tagsOf("郡司彰").includes("minister"),
+  engine.traitTagLabels(senateProfileByName["郡司彰"]).join("・"));
+check("特性タグ: 長浜博行の「党次の内閣環境相」は閣僚経験に数えない",
+  !tagsOf("長浜博行").includes("minister") &&
+  !tagsOf("長浜博行").includes("specEnvironment"),
+  engine.traitTagLabels(senateProfileByName["長浜博行"]).join("・"));
+check("特性タグ: 副知事経験者は地方首長経験に数えない（大泉博子・斎藤健）",
+  !tagsOf("大泉博子").includes("localChief") &&
+  !tagsOf("斎藤健").includes("localChief"));
+check("特性タグ: 略歴がない人にはタグを付けない",
+  engine.traitTags(null).length === 0 &&
+  engine.traitTags({}).length === 0 &&
+  engine.hasCabinetExperience(null) === null &&
+  engine.hasCabinetExperience({}) === null);
+// タグ付与人数（解散前衆院479人・参院242人のうちプロフィールがある678人）
+const poolProfiles = [
+  ...data.houseMembers.map((m) => data.profiles[m.candidateId2012]),
+  ...data.senateMembers.map((m) => data.senateProfiles[m.id]),
+].filter(Boolean);
+const tagCounts = {};
+for (const profile of poolProfiles) {
+  for (const t of engine.traitTags(profile)) tagCounts[t] = (tagCounts[t] || 0) + 1;
+}
+check("特性タグ付与人数: 首相経験4人・閣僚経験103人・地方首長経験23人",
+  poolProfiles.length === 678 && tagCounts.pm === 4 &&
+  tagCounts.minister === 103 && tagCounts.localChief === 23,
+  JSON.stringify(tagCounts));
 
-// 閣僚1人の交代でも結果が動く（岡田克也の担当2ポストとも能力の低い新人へ）
-const oneWeak = engine.HISTORICAL_CABINET.map((m) =>
-  m.name === "岡田克也"
-    ? { ...m, name: "新人", candidateId: undefined, ability: 70 } : m);
-const oneWeakResult = engine.simulate(data, { cabinetLineup: oneWeak });
-check("閣僚1人の交代でも議席が動く",
-  oneWeakResult.tally.dpj.total !== 57, `(57→${oneWeakResult.tally.dpj.total})`);
-
-// 他党の閣僚を加えるとその政党に補正が掛かる
-const ldpCabinet = engine.HISTORICAL_CABINET.map((m) => ({ ...m, group: "ldp", ability: 130 }));
-const ldpResult = engine.simulate(data, { cabinetLineup: ldpCabinet });
-check("自民党中心の布陣で自民党にプラス補正",
-  ldpResult.cabinetFactors.ldp > 1 && ldpResult.tally.ldp.total > 294,
-  `(×${ldpResult.cabinetFactors.ldp.toFixed(3)}, 294→${ldpResult.tally.ldp.total})`);
+// 内閣構成サマリー: 史実内閣（28ポスト・19人、兼任者は1人）
+const infoByName = {};
+for (const m of data.houseMembers) {
+  const profile = data.profiles[m.candidateId2012];
+  infoByName[m.name] = {
+    age: profile && typeof profile.age === "number" ? profile.age : null,
+    house: "衆",
+    cabinetExperience: engine.hasCabinetExperience(profile),
+  };
+}
+for (const m of data.senateMembers) {
+  const profile = data.senateProfiles[m.id];
+  infoByName[m.name] = {
+    age: profile.ageAtElection + (2012 - profile.electionYear),
+    house: "参",
+    cabinetExperience: engine.hasCabinetExperience(profile),
+  };
+}
+infoByName["森本敏"] = { age: null, house: "民間",
+  cabinetExperience: engine.hasCabinetExperience(
+    { career: "防衛大臣（民間人）・防衛大学校教授" }) };
+infoByName["滝実"] = { age: null, house: "衆",
+  cabinetExperience: engine.hasCabinetExperience(
+    { career: "法務大臣〈元〉衆院議員" }) };
+const histSummary = engine.cabinetSummary(engine.HISTORICAL_CABINET, infoByName);
+check("構成サマリー: 史実内閣は28ポスト・19人（兼任者は1人）",
+  histSummary.posts === 28 && histSummary.people === 19,
+  JSON.stringify(histSummary));
+check("構成サマリー: 参院議員4人（郡司・羽田・長浜・平野）・衆院議員14人・民間人等1人（森本敏）",
+  histSummary.senate === 4 && histSummary.house === 14 &&
+  histSummary.otherHouse === 1, JSON.stringify(histSummary));
+check("構成サマリー: 閣僚経験者15人・初入閣4人（略歴判定可能19人）",
+  histSummary.cabinetExperienced === 15 && histSummary.firstTime === 4 &&
+  histSummary.experienceKnown === 19, JSON.stringify(histSummary));
+check("構成サマリー: 平均年齢は年齢判明17人で計算される",
+  histSummary.ageKnown === 17 &&
+  Math.abs(histSummary.averageAge - 56.8) < 0.15,
+  `(平均=${histSummary.averageAge && histSummary.averageAge.toFixed(2)}歳, 判明=${histSummary.ageKnown}人)`);
+// 兼任ポストを増やしても人数・平均年齢は変わらない
+const extraSummary = engine.cabinetSummary(extraConcurrent, infoByName);
+check("構成サマリー: 兼任ポスト追加で人数・平均年齢は不変",
+  extraSummary.people === histSummary.people &&
+  extraSummary.averageAge === histSummary.averageAge &&
+  extraSummary.posts === histSummary.posts + 1);
+// 空席・判定不能な人は数えない／分母に入れない
+const sparseSummary = engine.cabinetSummary([
+  { post: "内閣総理大臣", name: "野田佳彦" },
+  { post: "副総理", name: "" },
+  { post: "総務大臣", name: "鳩山由紀夫" }, // プロフィールなし→閣僚経験は判定不能
+], infoByName);
+check("構成サマリー: 空席は数えず、判定不能は分母に入れない",
+  sparseSummary.people === 2 && sparseSummary.posts === 2 &&
+  sparseSummary.experienceKnown === 1 &&
+  sparseSummary.cabinetExperienced === 1 && sparseSummary.firstTime === 0,
+  JSON.stringify(sparseSummary));
 
 // 首班指名: 史実議席で各党が自党候補へ投票すると安倍晋三が過半数で勝つ
 const houseTally = Object.fromEntries(
@@ -231,13 +303,6 @@ check("決選投票で勝者を指名した政党が組閣の母体",
   !pm3.nominatingParties.includes("ldp"),
   JSON.stringify(pm3.nominatingParties));
 
-// 能力値分布: 解散前衆参721人で平均約100・標準偏差約15
-const abilities = [
-  ...data.houseMembers.map((m) =>
-    engine.memberAbility(m, data.profiles[m.candidateId2012], "house")),
-  ...data.senateMembers.map((m) =>
-    engine.memberAbility(m, data.senateProfiles[m.id], "senate")),
-];
 // 参院プロフィールの充足率
 const senateProfiles = Object.values(data.senateProfiles || {});
 check("参院プロフィール242人分（略歴・読み全員、学歴241人、当選回数239人）",
@@ -246,13 +311,6 @@ check("参院プロフィール242人分（略歴・読み全員、学歴241人�
   senateProfiles.filter((p) => p.education).length === 241 &&
   senateProfiles.filter((p) => typeof p.senateWins === "number").length === 239,
   `(n=${senateProfiles.length})`);
-const mean = abilities.reduce((a, b) => a + b, 0) / abilities.length;
-const sd = Math.sqrt(abilities.reduce((a, b) => a + (b - mean) ** 2, 0) / abilities.length);
-check("能力値分布: 721人・平均約100・標準偏差約15",
-  abilities.length === 721 && Math.abs(mean - 100) < 0.5 && Math.abs(sd - 15) < 0.5,
-  `(n=${abilities.length}, 平均=${mean.toFixed(2)}, SD=${sd.toFixed(2)}, ` +
-  `範囲=${Math.min(...abilities).toFixed(0)}〜${Math.max(...abilities).toFixed(0)})`);
-
 // 首班指名グラフ用 breakdown: 票数合計が衆480・参242と一致
 function breakdownTotal(bd) {
   return Object.values(bd || {}).reduce((a, r) => a + r.total, 0);
