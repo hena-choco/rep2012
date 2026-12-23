@@ -19,9 +19,9 @@
  *   (blocks2012.baseShares) を政党基礎票の推計値とする。
  *
  * 票の移転（候補者調整で不出馬にした候補者から、同じ選挙区の残りの候補者へ）:
- *   移転率の自動計算は政党ごとの思想座標（4軸・各-5〜+5。公約に基づく
+ *   移転率の自動計算は政党ごとの思想座標（5軸・各-5〜+5。公約に基づく
  *   暫定評価であり利用者が変更できる）の距離から求める。
- *     移転率 = 5 + 70 × exp(-(距離÷5)²)（%）、距離は4軸差のRMS
+ *     移転率 = 5 + 70 × exp(-(距離÷5)²)（%）、距離は5軸差のRMS
  *     連立・推薦関係なら+15（上限85）、同政党内は90、
  *     無所属・諸派が関わる場合は一律30。
  *   撤退候補の予測得票 × 移転率が譲る相手に上乗せされ、残りは消える。
@@ -47,7 +47,7 @@
  *   参院選時点のものである。タグは表示・絞り込み専用で、得票計算には使わない。
  *
  * 内閣構成サマリー（cabinetSummary）:
- *   内閣編成・組閣画面に平均年齢・初入閣人数・閣僚経験者人数・参院議員人数
+ *   内閣編成画面・組閣段に平均年齢・初入閣人数・閣僚経験者人数・参院議員人数
  *   などを事実として表示するための集計。兼任者は1人として数える。
  *   点数化はせず、選挙結果にも影響しない。
  */
@@ -94,7 +94,7 @@
   // 諸派に集約される政党コードごとの固定票割合（%）の初期値。
   // 組織基盤のある幸福実現党は高め（60%）、新党日本は35%、
   // 新党改革・その他の諸派はデフォルトの50%とする仮定。
-  // 支持率画面で党派別に変更できる（state.shohaFixedVoteShares）。
+  // 支持率・政策画面で党派別に変更できる（state.shohaFixedVoteShares）。
   var SHOHA_PARTIES = [
     { id: "hrp", name: "幸福実現党" },
     { id: "kaikaku", name: "新党改革" },
@@ -183,21 +183,26 @@
   }
 
   // ---- 思想座標と票の移転率 ----
-  // 4軸（各-5〜+5）。座標初期値は各党の公約に基づく暫定評価であり、
-  // 実測値ではない。支持率画面のスライダーで政党ごとに変更できる。
+  // 5軸（各-5〜+5）。座標初期値は各党の公約に基づく暫定評価であり、
+  // 実測値ではない。支持率・政策画面のスライダーで政党ごとに変更できる。
   // 無所属・諸派は座標なし（移転率は一律30%）。
   var IDEOLOGY_AXES = [
-    { id: "economy", label: "経済・分配", low: "市場原理", high: "再分配" },
-    { id: "state", label: "国家・市場介入", low: "規制緩和", high: "国家主導" },
-    { id: "constitution", label: "憲法・安全保障", low: "護憲", high: "改憲・防衛強化" },
-    { id: "society", label: "社会・価値観", low: "伝統保守", high: "個人の自由・多様性" }
+    { id: "economy", name: "経済", negative: "市場重視", positive: "再分配" },
+    { id: "state", name: "市場介入", negative: "民間主導", positive: "国家主導" },
+    { id: "constitution", name: "安全保障", negative: "護憲", positive: "改憲" },
+    { id: "society", name: "価値観", negative: "保守", positive: "リベラル" },
+    { id: "energy", name: "エネルギー", negative: "原発推進", positive: "脱原発" }
   ];
-  // [経済・分配, 国家・市場介入, 憲法・安全保障, 社会・価値観]
+  // [経済, 市場介入, 安全保障, 価値観, エネルギー]
+  // エネルギー軸（-5=原発推進／+5=脱原発）は2012年当時の各党の
+  // 原発政策に基づく暫定評価: 自民-3・民主0・維新+2・公明+2・
+  // みんな+1・未来+5・共産+4・社民+5・新党大地0・国民新-2。
   var IDEOLOGY_COORDS_DEFAULT = {
-    ldp: [-1, 3, 5, -3], dpj: [2, 1, -1, 1], ishin: [-2, -4, 4, -3],
-    komei: [2, 1, -1, 1], your: [-4, -5, 2, 0], mirai: [4, 3, -4, 3],
-    jcp: [5, 4, -5, 4], sdp: [4, 3, -5, 5], daichi: [2, 4, -1, 0],
-    pnp: [2, 5, 2, -3]
+    ldp: [-1, 3, 5, -3, -3], dpj: [2, 1, -1, 1, 0],
+    ishin: [-2, -4, 4, -3, 2], komei: [2, 1, -1, 1, 2],
+    your: [-4, -5, 2, 0, 1], mirai: [4, 3, -4, 3, 5],
+    jcp: [5, 4, -5, 4, 4], sdp: [4, 3, -5, 5, 5],
+    daichi: [2, 4, -1, 0, 0], pnp: [2, 5, 2, -3, -2]
   };
   // 2012年当時の連立・選挙協力・推薦関係（移転率+15の対象）。
   // 自民-公明（選挙協力・相互推薦）、民主-国民新（連立）、
@@ -212,6 +217,8 @@
     "みんな": "your", "みん": "your", "未来": "mirai", "共産": "jcp",
     "社民": "sdp", "大地": "daichi", "国民": "pnp", "改革": "shoha"
   };
+  // 座標（5要素）。旧設定の4軸配列が渡された場合は、不足する
+  // エネルギー軸に初期値を補う。座標のない区分（無所属・諸派）は null。
   function ideologyCoords(groupId, overrides) {
     var dflt = IDEOLOGY_COORDS_DEFAULT[groupId];
     if (!dflt) return null;
@@ -259,11 +266,11 @@
       return { rate: 90, distance: 0, allied: false, kind: "sameParty" };
     }
     var sum = 0;
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < IDEOLOGY_AXES.length; i++) {
       var diff = fromCoords[i] - toCoords[i];
       sum += diff * diff;
     }
-    var distance = Math.sqrt(sum / 4); // 4軸差のRMS
+    var distance = Math.sqrt(sum / IDEOLOGY_AXES.length); // 5軸差のRMS
     var rate = 5 + 70 * Math.exp(-Math.pow(distance / 5, 2));
     var allied = typeof opts.allied === "boolean" ? opts.allied
       : isAlliedTransfer(fromGroup, toGroup, opts.fromProfile, opts.toProfile);
@@ -740,7 +747,7 @@
    *                                        // 候補者別上書き。指定のない
    *                                        // 候補は区分（現70/前60/元55/
    *                                        // 新40）の初期値を使う
-   *   ideologyCoords: {groupId: [4軸座標]}   // 省略時は初期値（暫定評価）
+   *   ideologyCoords: {groupId: [5軸座標]}   // 省略時は初期値（暫定評価）
    *   voteTransfers: {candidateId: {to: candidateId, rate: %|null}}
    *                                        // 不出馬候補の票の譲渡先と移転率。
    *                                        // rate が数値なら手動上書き、

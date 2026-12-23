@@ -17,24 +17,30 @@ button { cursor: pointer; }
 .slider-row .val { font-variant-numeric: tabular-nums; font-size: 13px; }
 input[type=range] { width: 100%; }
 
-/* 支持率画面: 政党ごとのカード（支持率・固定票割合・思想座標） */
-.support-card { background: #fff; border-radius: 6px; padding: 6px 14px 10px; margin-bottom: 10px; }
-.support-card .slider-row { padding: 4px 0; margin-bottom: 0; border-radius: 0; }
-.support-card .support-main { grid-template-columns: 130px 1fr 300px; }
-.support-card .sub-row { grid-template-columns: 130px 1fr 170px; }
-.support-card .shoha-row { grid-template-columns: 130px 1fr 270px; }
-.support-card .coord-row { grid-template-columns: 130px 110px 1fr 150px 44px; }
-.support-card .sub-name { font-weight: normal; font-size: 13px; color: #1a5276; }
-.support-card .coords-title { font-size: 13px; font-weight: bold; color: #1a5276; margin-top: 8px; }
-.support-card .coord-low, .support-card .coord-high { font-size: 11px; color: #616a6b; white-space: nowrap; }
-.support-card .coord-high { text-align: right; }
-.support-card .coord-val { text-align: right; font-weight: bold; }
-.support-card .coords-none { margin: 6px 0 2px; }
+/* 支持率・政策画面: 固定票・思想座標（2017年版の支持率UIに統一。
+   強調色はヘッダー紺 #1a5276 系） */
+.slider-row .val { line-height: 1.35; }
+.ideology-party { background: #fff; border-radius: 6px; padding: 10px 14px;
+  margin-bottom: 8px; }
+.ideology-party-name { font-weight: bold; margin-bottom: 6px; }
+.ideology-row { display: grid;
+  grid-template-columns: 130px 150px 1fr 190px 44px;
+  align-items: center; gap: 10px; padding: 2px 0; font-size: 13px; }
+.ideology-axis { font-weight: bold; }
+.ideology-pole { color: #616a6b; font-size: 12px; }
+.ideology-row .val { font-variant-numeric: tabular-nums; text-align: right; }
 @media (max-width: 860px) {
-  .support-card .support-main, .support-card .sub-row { grid-template-columns: 110px 1fr; }
-  .support-card .coord-row { grid-template-columns: 110px 1fr 44px; }
-  .support-card .coord-low, .support-card .coord-high { display: none; }
+  .ideology-row { grid-template-columns: 110px 1fr 44px; }
+  .ideology-pole { display: none; }
+  .transfer-row { margin-left: 0; }
 }
+
+/* 開票画面内の速報／結果切り替え・首班指名画面の2段構成 */
+.subview-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+.subview-tabs button { border: 1px solid #1a5276; background: #fff; color: #1a5276;
+  padding: 7px 22px; cursor: pointer; border-radius: 6px; font-size: 14px; }
+.subview-tabs button.active { background: #1a5276; color: #fff; font-weight: bold; }
+#formation-stage { margin-top: 28px; border-top: 2px solid #1a5276; padding-top: 8px; }
 
 /* 候補者調整: 不出馬候補の票の譲渡先・移転率 */
 .transfer-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;

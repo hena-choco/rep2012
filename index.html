@@ -14,12 +14,10 @@
     <button data-screen="cabinet-pre" class="active">内閣編成</button>
     <button data-screen="candidates">候補者調整</button>
     <button data-screen="prlists">比例名簿</button>
-    <button data-screen="support">支持率</button>
-    <button data-screen="members">議員データ</button>
-    <button data-screen="counting">開票速報</button>
-    <button data-screen="results">開票結果</button>
+    <button data-screen="support">支持率・政策</button>
+    <button data-screen="counting">開票</button>
     <button data-screen="pm">首班指名</button>
-    <button data-screen="formation">組閣</button>
+    <button data-screen="members">議員データ</button>
   </nav>
 </header>
 
@@ -46,7 +44,8 @@
        比例名簿編集・首班指名・組閣の設定は
        ブラウザに自動保存されます。JSONファイルとして書き出して共有したり、
        読み込んで再現したりもできます。旧形式の設定ファイルも読み込めます
-       （固定票割合・思想座標は初期値、票の譲渡はなしとして補われます。
+       （思想座標が旧4軸の場合はエネルギー軸に初期値を補います。
+       固定票割合・思想座標がない場合は初期値、票の譲渡はなしとして補われます。
        固定票割合の旧初期値のままだった政党は新初期値へ移行し、
        手動で変えた値は保持されます）。</p>
     <div class="toolbar">
@@ -66,7 +65,7 @@
        候補者名をクリックするとプロフィールが表示されます。</p>
     <p>候補者を不出馬にすると、同じ選挙区の残りの候補者から「票を譲る相手」を
        候補者単位で選べます（選ばなければ従来どおり票は消えます）。
-       譲る相手を選ぶと、政党同士の思想座標（支持率画面で調整可能）の距離から
+       譲る相手を選ぶと、政党同士の思想座標（支持率・政策画面で調整可能）の距離から
        移転率が自動計算され、スライダーで変更もできます。
        撤退候補の予測得票×移転率が相手に上乗せされ、残りは消えます。
        連立・推薦関係の政党間は移転率に+15（上限85%）、同政党内は90%、
@@ -124,39 +123,98 @@
     <div id="pr-list"></div>
   </section>
 
-  <!-- 支持率スライダー -->
+  <!-- 支持率・政策（支持率／固定票・浮動票／思想座標） -->
   <section id="screen-support" class="screen">
-    <h2>政党支持率・固定票・思想座標</h2>
-    <p>支持率の初期値は当時の政党支持率（NHK、2012年12月上旬報道。支持なし36.0%）です。
-       基準点は史実の比例得票率に校正済みで、スライダーは基準支持率からの変化率として得票率に掛かります。
-       NHK調査に数値がない政党は、史実比例得票率を基準値として表示しています。</p>
-    <p><strong>固定票割合</strong>は、「絶対に動かない票」の割合ではなく、
-       組織動員・支持習慣・地域／候補者関係・強い帰属意識などにより、
-       一般的な支持率変動に対して動きにくい票の割合です。
-       得票は「基礎票×（固定票割合＋浮動票割合×支持率変化率）」で計算し、
-       政党は小選挙区・比例とも同じ割合を適用します。支持率が基準どおり（変化率1.0）なら
-       固定票割合によらず史実どおりの得票になります。
-       固定票割合の初期値は<strong>仮定</strong>であり、実測値ではありません。
-       政党ごとにスライダーで変更できます。初期値は自民50%・民主40%・維新25%・
-       公明75%・みんな25%・未来20%・共産70%・社民60%・新党大地65%・国民新55%です。
-       例えば公明（75%）は支持率2倍で得票×1.25、半分で×0.875、
-       未来（20%）は支持率2倍で得票×1.80になります。</p>
-    <p><strong>諸派</strong>は党派ごとに固定票割合を設定できます
-       （初期値は幸福実現党60%・新党改革50%・新党日本35%・その他の諸派50%で、
-       いずれも仮定です）。<strong>無所属</strong>は小選挙区の候補者ごとに
-       候補者調整画面で設定でき、初期値は区分による仮定で
-       現職70%・前職60%・元職55%・新人40%です
-       （2012年候補者の区分は新・前・元のみのため、「前」の候補は60%）。
-       比例の無所属はこの画面の無所属グループ値を使います。</p>
-    <p><strong>思想座標</strong>は、候補者調整で票を譲る際の移転率の自動計算に使います。
-       4軸（経済・分配／国家・市場介入／憲法・安全保障／社会・価値観、各-5〜+5）で、
-       座標が近い政党ほど移転率が高くなります
-       （移転率＝5＋70×exp(-(距離÷5)²)%、距離は4軸差のRMS。
-       連立・推薦関係は+15で上限85%、同政党内は90%、無所属・諸派は一律30%）。
-       座標の初期値は各党の公約に基づく<strong>暫定評価</strong>であり、実測値ではありません。
-       政党ごとにスライダーで変更できます。無所属・諸派に座標はありません。</p>
+    <h2>支持率・政策</h2>
+    <p>初期値は仮定です。自由に変更できます。</p>
+    <h3>政党支持率</h3>
+    <p>初期値は当時の政党支持率（NHK、2012年12月上旬。支持なし36.0%）で、基準点は史実比例得票率に校正済みです。</p>
     <div id="sliders"></div>
+    <h3>固定票・浮動票（仮定値）</h3>
+    <p>固定票は支持率変動で動きにくい票の割合です（無所属の小選挙区候補は候補者調整画面で候補者ごとに設定）。</p>
+    <div id="fixed-vote-sliders"></div>
+    <h3>思想座標（公約に基づく暫定評価）</h3>
+    <p>票の移転率の自動計算に使う5軸座標です。初期値は暫定評価です。自由に変更できます。</p>
+    <p id="transfer-example" class="meta"></p>
+    <div id="ideology-sliders"></div>
     <button id="reset-support">支持率・固定票割合・思想座標を初期値に戻す</button>
+  </section>
+
+  <!-- 開票（速報／結果を画面内で切り替え） -->
+  <section id="screen-counting" class="screen">
+    <h2>開票</h2>
+    <div class="subview-tabs" role="tablist" aria-label="開票の表示切替">
+      <button id="counting-view-live" class="active" role="tab" aria-selected="true">速報</button>
+      <button id="counting-view-results" role="tab" aria-selected="false">結果</button>
+    </div>
+    <div id="counting-live">
+      <h3>開票速報</h3>
+      <p>20:00の投票締め切りから開票が進み、選挙区ごとに当選確実が出ます。
+         大差の選挙区は早く、接戦区は深夜までもつれます。最終結果は上の「結果」表示と一致します。</p>
+      <div class="counting-controls">
+        <button id="counting-start">開票開始</button>
+        <button id="counting-pause" disabled>一時停止</button>
+        <label>速度
+          <select id="counting-speed">
+            <option value="2">ゆっくり</option>
+            <option value="10" selected>標準</option>
+            <option value="30">速い</option>
+            <option value="90">超速</option>
+          </select>
+        </label>
+        <button id="counting-skip">30分進める</button>
+        <button id="counting-finish">最後まで一気に</button>
+        <button id="counting-reset">最初から</button>
+        <span id="counting-clock">20:00</span>
+        <span id="counting-progress"></span>
+      </div>
+      <div id="ticker"><span id="ticker-label">速報</span><span id="ticker-text">開票開始を押してください</span></div>
+      <div class="counting-layout">
+        <div class="counting-main">
+          <h3>選挙区マップ（都道府県別・北海道から沖縄まで）</h3>
+          <div id="counting-map"></div>
+          <div id="counting-legend"></div>
+          <h3>比例代表（11ブロック）</h3>
+          <p class="meta">ブロックごとに定数分のセルを並べ、配分が確定したブロックから
+             当選者の政党カラーで色分けされます。セルをクリックすると当選者プロフィールが表示されます。</p>
+          <div id="counting-pr"></div>
+        </div>
+        <div class="counting-side">
+          <h3>議席ボード</h3>
+          <div id="counting-board"></div>
+          <h3>直近の当選確実</h3>
+          <ul id="counting-recent"></ul>
+          <h3>速報ログ</h3>
+          <ul id="ticker-log"></ul>
+          <button id="counting-to-results" class="hidden">最終結果を見る</button>
+        </div>
+      </div>
+    </div>
+    <div id="counting-results" class="hidden">
+      <h3>開票結果</h3>
+      <button id="run-election">開票シミュレーション実行</button>
+      <div id="seat-board"></div>
+      <h3>比例ブロック別結果</h3>
+      <div id="block-results"></div>
+      <h3>選挙区別結果</h3>
+      <div class="toolbar">
+        <input id="result-search" type="search" placeholder="選挙区・当選者名で検索">
+      </div>
+      <div id="district-results"></div>
+    </div>
+  </section>
+
+  <!-- 首班指名（首班指名選挙→組閣の2段構成） -->
+  <section id="screen-pm" class="screen">
+    <h2>首班指名</h2>
+    <div id="pm-stage">
+      <p>開票結果に基づき、政党ごとに投票先を選んで首班指名選挙を行います（過半数は衆議院241票・参議院122票）。
+         結果が決まったら「組閣へ進む」から下段の組閣に進みます。</p>
+      <div id="pm-vote"></div>
+    </div>
+    <div id="formation-stage" class="hidden">
+      <div id="cabinet-posts"></div>
+    </div>
   </section>
 
   <!-- 議員データ参照 -->
@@ -189,86 +247,6 @@
     <div id="member-list"></div>
   </section>
 
-  <!-- 開票速報 -->
-  <section id="screen-counting" class="screen">
-    <h2>開票速報</h2>
-    <p>20:00の投票締め切りから開票が進み、選挙区ごとに当選確実が出ます。
-       大差の選挙区は早く、接戦区は深夜までもつれます。最終結果は開票結果画面と一致します。</p>
-    <div class="counting-controls">
-      <button id="counting-start">開票開始</button>
-      <button id="counting-pause" disabled>一時停止</button>
-      <label>速度
-        <select id="counting-speed">
-          <option value="2">ゆっくり</option>
-          <option value="10" selected>標準</option>
-          <option value="30">速い</option>
-          <option value="90">超速</option>
-        </select>
-      </label>
-      <button id="counting-skip">30分進める</button>
-      <button id="counting-finish">最後まで一気に</button>
-      <button id="counting-reset">最初から</button>
-      <span id="counting-clock">20:00</span>
-      <span id="counting-progress"></span>
-    </div>
-    <div id="ticker"><span id="ticker-label">速報</span><span id="ticker-text">開票開始を押してください</span></div>
-    <div class="counting-layout">
-      <div class="counting-main">
-        <h3>選挙区マップ（都道府県別・北海道から沖縄まで）</h3>
-        <div id="counting-map"></div>
-        <div id="counting-legend"></div>
-        <h3>比例代表（11ブロック）</h3>
-        <p class="meta">ブロックごとに定数分のセルを並べ、配分が確定したブロックから
-           当選者の政党カラーで色分けされます。セルをクリックすると当選者プロフィールが表示されます。</p>
-        <div id="counting-pr"></div>
-      </div>
-      <div class="counting-side">
-        <h3>議席ボード</h3>
-        <div id="counting-board"></div>
-        <h3>直近の当選確実</h3>
-        <ul id="counting-recent"></ul>
-        <h3>速報ログ</h3>
-        <ul id="ticker-log"></ul>
-        <button id="counting-to-results" class="hidden">最終結果を見る</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- 開票結果 -->
-  <section id="screen-results" class="screen">
-    <h2>開票結果</h2>
-    <button id="run-election">開票シミュレーション実行</button>
-    <div id="seat-board"></div>
-    <h3>比例ブロック別結果</h3>
-    <div id="block-results"></div>
-    <h3>選挙区別結果</h3>
-    <div class="toolbar">
-      <input id="result-search" type="search" placeholder="選挙区・当選者名で検索">
-    </div>
-    <div id="district-results"></div>
-  </section>
-
-  <!-- 首班指名（開票後） -->
-  <section id="screen-pm" class="screen">
-    <h2>首班指名選挙（開票後）</h2>
-    <p>開票結果に基づき、政党ごとにどの候補者へ投票するかを選択して首班指名選挙を
-       行います（デフォルトは各党が自党候補へ投票）。過半数は衆議院241票・参議院122票で、
-       届かなければ上位2名の決選投票（相対多数）になります。両院で結果が異なれば
-       憲法の規定により衆議院の議決が優先します。
-       結果が決まったら「組閣」画面へ進んでください。</p>
-    <div id="pm-vote"></div>
-  </section>
-
-  <!-- 組閣（首班指名後） -->
-  <section id="screen-formation" class="screen">
-    <h2>組閣（首班指名後）</h2>
-    <p>首班指名で勝者を指名した政党（複数可）の当選衆議院議員と、その政党の
-       参議院議員から閣僚を選びます。初期ポストは内閣総理大臣・副総理・各省大臣・
-       内閣官房長官・復興大臣の基本15ポストのみで、国家公安委員会委員長・
-       内閣府特命担当大臣・その他の担当大臣は必要に応じて追加できます。
-       ポストは建制順に並び、同一人物の兼任も可能です。</p>
-    <div id="cabinet-posts"></div>
-  </section>
 </main>
 
 <div id="picker-modal" class="hidden">

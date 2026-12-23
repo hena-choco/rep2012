@@ -39,19 +39,35 @@ check("無所属候補の区分別固定票割合の初期値（現70・前60・
     JSON.stringify({ "現": 70, "前": 60, "元": 55, "新": 40 }) &&
   engine.indFixedVoteDefault("前") === 60 &&
   engine.indFixedVoteDefault("不明") === null);
-check("思想座標の初期値（無所属・諸派は座標なし）",
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.ldp) === "[-1,3,5,-3]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.dpj) === "[2,1,-1,1]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.ishin) === "[-2,-4,4,-3]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.komei) === "[2,1,-1,1]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.your) === "[-4,-5,2,0]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.mirai) === "[4,3,-4,3]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.jcp) === "[5,4,-5,4]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.sdp) === "[4,3,-5,5]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.daichi) === "[2,4,-1,0]" &&
-  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.pnp) === "[2,5,2,-3]" &&
+check("思想座標5軸の軸ラベル（経済／市場介入／安全保障／価値観／エネルギー）",
+  JSON.stringify(engine.IDEOLOGY_AXES.map((a) => [a.name, a.negative, a.positive])) ===
+  JSON.stringify([
+    ["経済", "市場重視", "再分配"],
+    ["市場介入", "民間主導", "国家主導"],
+    ["安全保障", "護憲", "改憲"],
+    ["価値観", "保守", "リベラル"],
+    ["エネルギー", "原発推進", "脱原発"]
+  ]));
+check("思想座標の初期値（5軸・無所属・諸派は座標なし）",
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.ldp) === "[-1,3,5,-3,-3]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.dpj) === "[2,1,-1,1,0]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.ishin) === "[-2,-4,4,-3,2]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.komei) === "[2,1,-1,1,2]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.your) === "[-4,-5,2,0,1]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.mirai) === "[4,3,-4,3,5]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.jcp) === "[5,4,-5,4,4]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.sdp) === "[4,3,-5,5,5]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.daichi) === "[2,4,-1,0,0]" &&
+  JSON.stringify(engine.IDEOLOGY_COORDS_DEFAULT.pnp) === "[2,5,2,-3,-2]" &&
   !("shoha" in engine.IDEOLOGY_COORDS_DEFAULT) &&
-  !("ind" in engine.IDEOLOGY_COORDS_DEFAULT));
+  !("ind" in engine.IDEOLOGY_COORDS_DEFAULT) &&
+  engine.ideologyCoords("ind") === null &&
+  engine.ideologyCoords("shoha") === null);
+check("旧設定の4軸座標はエネルギー軸に初期値を補う",
+  JSON.stringify(engine.ideologyCoords("mirai", { mirai: [1, 1, 1, 1] })) ===
+    "[1,1,1,1,5]" &&
+  JSON.stringify(engine.ideologyCoords("ldp", { ldp: [0, 0, 0, 0] })) ===
+    "[0,0,0,0,-3]");
 
 // ---- 2. 固定票・浮動票の係数 ----
 // 支持率変化率1.0では固定票割合によらず係数1.0（史実再現を維持）
@@ -136,7 +152,7 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     total(r0) === 480 && r0.tally.ldp.total === 294 && r0.tally.dpj.total === 57 &&
     total(r100) === 480 && r100.tally.ldp.total === 294 && r100.tally.dpj.total === 57);
   const rCoords = engine.simulate(data, {
-    ideologyCoords: { ldp: [5, 5, -5, 5], jcp: [-5, -5, 5, -5] }
+    ideologyCoords: { ldp: [5, 5, -5, 5, 5], jcp: [-5, -5, 5, -5, -5] }
   });
   check("思想座標だけ変えても議席は変わらない（移転時のみ使用）",
     total(rCoords) === 480 && rCoords.tally.ldp.total === 294);
@@ -259,8 +275,10 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
 // ---- 5. 移転率の自動計算（代表例） ----
 {
   const ldpJcp = engine.autoTransferRate({ fromParty: "ldp", toParty: "jcp" });
-  check("自民→共産の移転率は約16%",
-    Math.abs(ldpJcp.rate - 16) < 0.5 && ldpJcp.kind === "distance",
+  // 5軸RMS: 差(6,1,10,7,7) → 距離√(235/5)=6.86 → 5+70exp(-(6.86/5)²)=15.7%
+  check("自民→共産の移転率は約15.7%（5軸RMS）",
+    Math.abs(ldpJcp.rate - 15.7) < 0.1 && ldpJcp.kind === "distance" &&
+    near(ldpJcp.distance, Math.sqrt(235 / 5), 1e-9),
     `(${ldpJcp.rate.toFixed(1)}%, 距離${ldpJcp.distance.toFixed(2)})`);
   check("同政党内は90%",
     engine.autoTransferRate({ fromParty: "dpj", toParty: "dpj" }).rate === 90);
@@ -271,21 +289,29 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   check("諸派が関わる場合は一律30%（幸福実現党→共産）",
     engine.autoTransferRate({ fromParty: "hrp", toParty: "jcp" }).rate === 30);
   const ldpKomei = engine.autoTransferRate({ fromParty: "ldp", toParty: "komei" });
-  check("自民→公明は連立・推薦関係で+15（約57%）",
+  // 5軸RMS: 差(3,2,6,4,5) → 距離√(90/5)=4.24 → 基礎39.1%+15=54.1%
+  check("自民→公明は連立・推薦関係で+15（約54.1%）",
     ldpKomei.allied && ldpKomei.kind === "allied" &&
-    Math.abs(ldpKomei.rate - 56.5) < 0.5, `(${ldpKomei.rate.toFixed(1)}%)`);
+    Math.abs(ldpKomei.rate - 54.1) < 0.1 &&
+    near(ldpKomei.distance, Math.sqrt(90 / 5), 1e-9),
+    `(${ldpKomei.rate.toFixed(1)}%)`);
   check("民主→国民新／維新→みんな／未来→大地も連立・推薦関係",
     engine.autoTransferRate({ fromParty: "dpj", toParty: "pnp" }).allied &&
     engine.autoTransferRate({ fromParty: "ishin", toParty: "your" }).allied &&
     engine.autoTransferRate({ fromParty: "mirai", toParty: "daichi" }).allied);
   const miraiDpj = engine.autoTransferRate({ fromParty: "mirai", toParty: "dpj" });
-  check("未来→民主は約62%（座標が近く、連立・推薦ボーナスなし）",
-    !miraiDpj.allied && Math.abs(miraiDpj.rate - 61.7) < 0.5,
+  const dpjMirai = engine.autoTransferRate({ fromParty: "dpj", toParty: "mirai" });
+  // 5軸RMS: 差(2,2,3,2,5) → 距離√(46/5)=3.03 → 53.5%。
+  // エネルギー軸（民主0・未来+5）の差により、4軸時代の61.7%より下がる。
+  check("民主→未来／未来→民主は約53.5%（5軸化で4軸時代の61.7%より低下）",
+    !miraiDpj.allied && Math.abs(miraiDpj.rate - 53.5) < 0.1 &&
+    near(dpjMirai.rate, miraiDpj.rate, 1e-9) &&
+    near(miraiDpj.distance, Math.sqrt(46 / 5), 1e-9),
     `(${miraiDpj.rate.toFixed(1)}%)`);
   // 座標が同一で連立・推薦関係なら 75+15=90 → 上限85
   const capped = engine.autoTransferRate({
     fromParty: "dpj", toParty: "pnp",
-    coords: { dpj: [0, 0, 0, 0], pnp: [0, 0, 0, 0] }
+    coords: { dpj: [0, 0, 0, 0, 0], pnp: [0, 0, 0, 0, 0] }
   });
   check("連立・推薦ボーナスの上限は85%", capped.rate === 85);
   // 座標を上書きすれば移転率も変わる（自民の座標を共産に合わせると75%）
@@ -433,7 +459,7 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     fixedVoteShares: { dpj: 30, jcp: 80 },
     shohaFixedVoteShares: { hrp: 10, nippon: 90 },
     indFixedVoteShares: { [indCand.id]: 15 },
-    ideologyCoords: { dpj: [3, 2, -2, 2] },
+    ideologyCoords: { dpj: [3, 2, -2, 2, 4] },
     withdrawn: { [from.id]: true },
     voteTransfers: { [from.id]: { to: to.id, rate: 42 } }
   };
@@ -457,6 +483,15 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   });
   check("旧形式（version 6）の固定票設定でもシミュレーションできる",
     total(legacy) === 480);
+  // 旧設定（version 7以前）の4軸座標でも、エネルギー軸に初期値を補って
+  // 移転率が計算される（4軸を手動変更していた政党もその値を保持する）
+  const legacyCoords = { dpj: [2, 1, -1, 1], mirai: [4, 3, -4, 3] };
+  check("旧4軸座標の移転率はエネルギー軸初期値補完後の5軸計算と一致する",
+    near(engine.autoTransferRate({
+      fromParty: "dpj", toParty: "mirai", coords: legacyCoords
+    }).rate, 53.45, 0.01));
+  check("旧4軸座標を含む状態でもシミュレーションできる",
+    total(engine.simulate(data, { ideologyCoords: legacyCoords })) === 480);
 }
 
 console.log(ok ? "\n移転率・固定票検証: 全項目OK" : "\n移転率・固定票検証: NGあり");
