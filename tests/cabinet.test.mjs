@@ -156,7 +156,8 @@ for (const g of engine.DISPLAY_GROUPS) senateTally[g.id] = 0;
 const MEMBER_GROUP = { "自由民主党": "ldp", "民主党": "dpj", "日本維新の会": "ishin",
   "公明党": "komei", "みんなの党": "your", "国民の生活が第一": "mirai",
   "社会民主党": "sdp", "日本共産党": "jcp", "国民新党": "pnp", "無所属": "ind",
-  "たちあがれ日本": "shoha", "新党改革": "shoha", "沖縄社会大衆党": "sdp" };
+  "たちあがれ日本": "shoha", "新党改革": "shoha", "沖縄社会大衆党": "sdp",
+  "新党大地・真民主": "daichi" };
 for (const m of data.senateMembers) {
   const gid = MEMBER_GROUP[m.party];
   if (gid) senateTally[gid]++;
@@ -180,6 +181,41 @@ check("投票先変更で組閣の母体が変わる",
   pm2.house.round1["安倍晋三"] === 325 &&
   pm2.nominatingParties.includes("ldp") && pm2.nominatingParties.includes("komei"),
   JSON.stringify(pm2.nominatingParties));
+
+// 連立デフォルト: 公明党は安倍晋三を指名し、自民＋公明が組閣母体
+check("首班指名デフォルト: 公明は安倍晋三を指名",
+  engine.PM_COALITION_DEFAULTS.komei === "安倍晋三",
+  JSON.stringify(engine.PM_COALITION_DEFAULTS));
+const pmCoalition = engine.pmElection(houseTally, senateTally,
+  { ...votes, ...engine.PM_COALITION_DEFAULTS }, {});
+check("連立指名: 安倍晋三325票・組閣母体は自民＋公明",
+  pmCoalition.winner === "安倍晋三" &&
+  pmCoalition.house.round1["安倍晋三"] === 325 &&
+  ["ldp", "komei"].every((g) => pmCoalition.nominatingParties.includes(g)),
+  JSON.stringify(pmCoalition.nominatingParties));
+
+// 無所属議員の所属政党見直し: 2012年総選挙で政党から出馬した解散前無所属議員は
+// その政党表示とし、亀井静香は日本未来の党（候補者データでも未来・中国ブロック重複）
+const houseByName = Object.fromEntries(data.houseMembers.map((m) => [m.name, m]));
+check("無所属見直し: 亀井静香・木内孝胤は日本未来の党、中津川博郷は日本維新の会、平智之はみんなの党",
+  houseByName["亀井静香"].party === "日本未来の党" &&
+  houseByName["木内孝胤"].party === "日本未来の党" &&
+  houseByName["中津川博郷"].party === "日本維新の会" &&
+  houseByName["平智之"].party === "みんなの党",
+  ["亀井静香", "木内孝胤", "中津川博郷", "平智之"]
+    .map((n) => `${n}=${houseByName[n].party}`).join(" / "));
+const senateByName = Object.fromEntries(data.senateMembers.map((m) => [m.name, m]));
+check("無所属見直し: 平山誠・横峯良郎は新党大地・真民主",
+  senateByName["平山誠"].party === "新党大地・真民主" &&
+  senateByName["横峯良郎"].party === "新党大地・真民主" &&
+  senateTally.daichi === 2 && senateTally.ind === 9,
+  `(参院 大地=${senateTally.daichi}, 無所属=${senateTally.ind})`);
+const indCandidates = data.constituencies.flatMap((d) =>
+  d.candidates.filter((c) => c.party === "ind"));
+check("無所属候補者は48人・当選5人（届出政党ベースで史実どおり）",
+  indCandidates.length === 48 &&
+  indCandidates.filter((c) => c.historicalResult === "smd").length === 5,
+  `(候補=${indCandidates.length}, 当選=${indCandidates.filter((c) => c.historicalResult === "smd").length})`);
 
 // 決選投票: 過半数に届かない場合は上位2名で相対多数
 const pm3 = engine.pmElection(

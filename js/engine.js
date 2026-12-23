@@ -68,6 +68,10 @@
     hrp: "shoha", kaikaku: "shoha", nippon: "shoha", other: "shoha", ind: "ind"
   };
 
+  // 首班指名のデフォルト投票先（連立相手は連立の首相候補を指名する）。
+  // 2012年は自民党・公明党の連立で、公明党も安倍晋三を指名した。
+  var PM_COALITION_DEFAULTS = { komei: "安倍晋三" };
+
   function correction(candidate, profile) {
     var c = 1.0;
     var status = (profile && profile.status) || candidate.status;
@@ -759,6 +763,7 @@
     cabinetFactors: cabinetFactors,
     ministerDistrictFactors: ministerDistrictFactors,
     pmElection: pmElection,
+    PM_COALITION_DEFAULTS: PM_COALITION_DEFAULTS,
     simulate: simulate
   };
   global.SimEngine = api;

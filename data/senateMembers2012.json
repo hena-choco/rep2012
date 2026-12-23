@@ -3058,27 +3058,27 @@
     "id": "senate-236",
     "name": "平山誠",
     "group": "新党大地・真民主",
-    "party": "無所属",
-    "partyCode": "ind",
+    "party": "新党大地・真民主",
+    "partyCode": "daichi",
     "constituency": "比例代表",
     "prefecture": null,
     "constituencyType": "proportional",
     "termEndYear": 2013,
     "termEndDate": "2013-07-28",
-    "note": "新党日本公認で当選。新党大地・真民主会派（所属政党は未確認のため無所属扱い）"
+    "note": "新党日本公認で繰上当選後、2011年12月に新党大地・真民主へ参加し同党参議院議員会長。所属政党は新党大地・真民主"
   },
   {
     "id": "senate-237",
     "name": "横峯良郎",
     "group": "新党大地・真民主",
-    "party": "無所属",
-    "partyCode": "ind",
+    "party": "新党大地・真民主",
+    "partyCode": "daichi",
     "constituency": "比例代表",
     "prefecture": null,
     "constituencyType": "proportional",
     "termEndYear": 2013,
     "termEndDate": "2013-07-28",
-    "note": "民主党公認で当選後離党。新党大地・真民主会派"
+    "note": "民主党公認で当選後離党し、2011年12月に新党大地・真民主へ参加。所属政党は新党大地・真民主"
   },
   {
     "id": "senate-238",
