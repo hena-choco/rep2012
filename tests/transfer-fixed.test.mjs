@@ -1,4 +1,4 @@
-// 票の移転率（思想座標による自動計算）と固定票・浮動票分離の検証
+// 票の配分（思想座標によるイデオロギー別自動配分・手動配分）と固定票・浮動票分離の検証
 // 実行: node tests/transfer-fixed.test.mjs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -272,7 +272,7 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       rToIndBase.candResult[ldpMae.id].share * 1.4, 1e-9));
 }
 
-// ---- 5. 移転率の自動計算（代表例） ----
+// ---- 5. 配分の重みの自動計算（従来の移転率式・代表例） ----
 {
   const ldpJcp = engine.autoTransferRate({ fromParty: "ldp", toParty: "jcp" });
   // 5軸RMS: 差(6,1,10,7,7) → 距離√(235/5)=6.86 → 5+70exp(-(6.86/5)²)=15.7%
@@ -330,99 +330,253 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     rec.allied && near(rec.rate, Math.min(85, noRec.rate + 15), 1e-9));
 }
 
-// ---- 6. 撤退時に譲る相手へ票が移る ----
+// ---- 6. 自動配分（正規化・近さ・棄権分） ----
 {
-  // 自民・民主・共産の候補がいる選挙区で確認する
+  // 重み合計が100%超なら比例縮小して合計100%（棄権0%）
+  const many = engine.autoVoteAllocation({
+    fromParty: "mirai",
+    recipients: [
+      { id: "a", party: "jcp" }, { id: "b", party: "sdp" },
+      { id: "c", party: "dpj" }, { id: "d", party: "ldp" }
+    ]
+  });
+  check("自動配分: 重み合計100%超は比例縮小して合計100%・棄権0%",
+    many.normalized && many.totalWeight > 100 &&
+    near(many.totalShare, 100, 1e-9) && near(many.abstentionShare, 0, 1e-9) &&
+    many.allocations.every((x) =>
+      near(x.share, x.weight * 100 / many.totalWeight, 1e-9)),
+    `(重み合計${many.totalWeight.toFixed(1)}%)`);
+  // 重み合計が100%以下ならそのまま配分し、残りは棄権・白票
+  const few = engine.autoVoteAllocation({
+    fromParty: "ldp",
+    recipients: [{ id: "a", party: "jcp" }, { id: "b", party: "sdp" }]
+  });
+  check("自動配分: 重み合計100%以下はそのまま・残りは棄権",
+    !few.normalized && few.totalWeight <= 100 &&
+    near(few.totalShare, few.totalWeight, 1e-9) &&
+    near(few.abstentionShare, 100 - few.totalWeight, 1e-9) &&
+    few.allocations.every((x) => near(x.share, x.weight, 1e-9)),
+    `(合計${few.totalShare.toFixed(1)}%・棄権${few.abstentionShare.toFixed(1)}%)`);
+  check("自動配分: 合計は常に100%以下",
+    [many, few].every((r) => r.totalShare <= 100 + 1e-9));
+  // 近い政党ほど配分が多い（未来→共産・社民 > 民主 > 自民）
+  const shareOf = (r, id) => r.allocations.find((x) => x.toId === id).share;
+  check("自動配分: 近い政党ほど配分が多い（未来→共産・社民>民主>自民）",
+    shareOf(many, "a") > shareOf(many, "c") &&
+    shareOf(many, "b") > shareOf(many, "c") &&
+    shareOf(many, "c") > shareOf(many, "d"),
+    `(共産${shareOf(many, "a").toFixed(1)}%・民主${shareOf(many, "c").toFixed(1)}%` +
+    `・自民${shareOf(many, "d").toFixed(1)}%)`);
+  // 残存候補がいなければ全て棄権
+  const none = engine.autoVoteAllocation({ fromParty: "dpj", recipients: [] });
+  check("自動配分: 残存候補なしは全て棄権",
+    none.totalShare === 0 && none.abstentionShare === 100);
+}
+
+// ---- 7. 撤退時の自動配分（シミュレーション） ----
+{
+  const district = data.constituencies.find((d) =>
+    ["ldp", "dpj", "jcp"].every((p) => d.candidates.some((c) => c.party === p)));
+  const from = district.candidates.find((c) => c.party === "dpj");
+  const remaining = district.candidates.filter((c) => c.id !== from.id);
+  const auto = engine.simulate(data, { withdrawn: { [from.id]: true } });
+  const summary = auto.allocationResults[from.id];
+  check("撤退: 設定なしでも残存候補全員へ自動配分される",
+    summary && !summary.manual &&
+    summary.allocations.length === remaining.length &&
+    summary.totalShare <= 100 + 1e-9 &&
+    near(summary.totalShare + summary.abstentionShare, 100, 1e-9),
+    `(合計${summary.totalShare.toFixed(1)}%・棄権${summary.abstentionShare.toFixed(1)}%)`);
+  check("撤退: 各残存候補に予測得票×配分%が上乗せされる",
+    summary.allocations.every((a) => near(
+      auto.candResult[a.toId].share,
+      base.candResult[a.toId].share +
+        auto.withdrawnShares[from.id] * a.share / 100, 1e-9)));
+  check("撤退候補の予測得票率が取得できる",
+    near(auto.withdrawnShares[from.id], base.candResult[from.id].share, 1e-9));
+  const dr = auto.districtResults
+    .find((x) => x.district.districtId === district.districtId);
+  check("配分の記録（配分元・先・配分%・上乗せ量・棄権分）が残る",
+    dr.allocations.length === 1 && dr.transfers.length > 0 &&
+    dr.transfers.every((t) => t.fromId === from.id &&
+      near(t.amount, t.fromShare * t.share / 100, 1e-9)));
+  // 出馬中の候補には配分は起きない
+  check("出馬中は配分が起きず史実議席のまま",
+    total(base) === 480 &&
+    Object.keys(base.allocationResults).length === 0);
+  // 代表例: 未来候補が撤退した選挙区の配分内訳
+  const miraiDistrict = data.constituencies.find((d) =>
+    d.candidates.some((c) => c.party === "mirai") && d.candidates.length >= 6);
+  const mirai = miraiDistrict.candidates.find((c) => c.party === "mirai");
+  const miraiResult = engine.simulate(data, { withdrawn: { [mirai.id]: true } });
+  const ma = miraiResult.allocationResults[mirai.id];
+  const byParty = {};
+  for (const a of ma.allocations) byParty[a.toParty] = a.share;
+  check("代表例: 未来候補撤退時は共産・社民への配分が民主・自民より多い",
+    byParty.jcp > byParty.dpj && byParty.sdp > byParty.dpj &&
+    byParty.dpj > byParty.ldp && near(ma.totalShare, 100, 1e-9),
+    `(${miraiDistrict.districtName} ${mirai.name}: ` +
+    ma.allocations.map((a) => {
+      const c = miraiDistrict.candidates.find((x) => x.id === a.toId);
+      return `${c.name}(${a.toParty})${a.share.toFixed(1)}%`;
+    }).join("・") + `／棄権${ma.abstentionShare.toFixed(1)}%)`);
+}
+
+// ---- 8. 手動配分（一本化・合計制限・座標変更で不変） ----
+{
   const district = data.constituencies.find((d) =>
     ["ldp", "dpj", "jcp"].every((p) => d.candidates.some((c) => c.party === p)));
   const from = district.candidates.find((c) => c.party === "dpj");
   const to = district.candidates.find((c) => c.party === "ldp");
+  const third = district.candidates.find((c) => c.party === "jcp");
   const baseToShare = base.candResult[to.id].share;
-
-  // 譲る相手を選ばなければ従来どおり票は消える
-  const noTransfer = engine.simulate(data, { withdrawn: { [from.id]: true } });
-  check("譲渡なしの撤退: 相手の得票は変わらない",
-    near(noTransfer.candResult[to.id].share, baseToShare, 1e-9) &&
-    !noTransfer.candResult[from.id]);
-  check("撤退候補の予測得票率が取得できる",
-    near(noTransfer.withdrawnShares[from.id], base.candResult[from.id].share, 1e-9));
-
-  // 移転率を手動で50%に上書き
-  const manual = engine.simulate(data, {
+  // 他候補を0にして一本化（配分先にない候補は0%）
+  const unified = engine.simulate(data, {
     withdrawn: { [from.id]: true },
-    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+    voteAllocations: { [from.id]: { [to.id]: 50 } }
   });
-  const expected = baseToShare + manual.withdrawnShares[from.id] * 0.5;
-  check("撤退＋譲渡（手動50%）: 予測得票×50%が相手に上乗せされる",
-    near(manual.candResult[to.id].share, expected, 1e-9),
-    `(${baseToShare.toFixed(1)}→${manual.candResult[to.id].share.toFixed(1)})`);
-  const rec = manual.districtResults
-    .find((dr) => dr.district.districtId === district.districtId).transfers[0];
-  check("移転の記録（譲渡元・先・移転率・上乗せ量）が残る",
-    rec && rec.fromId === from.id && rec.toId === to.id && rec.manual &&
-    rec.rate === 50 && near(rec.amount, manual.withdrawnShares[from.id] * 0.5, 1e-9));
-
-  // 移転率を自動計算（rate: null）にすると思想座標から決まる
-  const auto = engine.simulate(data, {
+  check("手動配分: 他候補を0にして一本化できる",
+    near(unified.candResult[to.id].share,
+      baseToShare + unified.withdrawnShares[from.id] * 0.5, 1e-9) &&
+    near(unified.candResult[third.id].share,
+      base.candResult[third.id].share, 1e-9) &&
+    unified.allocationResults[from.id].manual &&
+    near(unified.allocationResults[from.id].abstentionShare, 50, 1e-9));
+  // 全て0（空の手動配分）は全て棄権
+  const allAbstain = engine.simulate(data, {
     withdrawn: { [from.id]: true },
-    voteTransfers: { [from.id]: { to: to.id, rate: null } }
+    voteAllocations: { [from.id]: {} }
   });
-  const autoRate = engine.autoTransferRate({
-    fromParty: "dpj", toParty: "ldp",
-    fromProfile: data.profiles[from.id], toProfile: data.profiles[to.id]
-  }).rate;
-  check("撤退＋譲渡（自動計算）: 座標から求めた移転率で上乗せされる",
-    near(auto.candResult[to.id].share,
-      baseToShare + auto.withdrawnShares[from.id] * autoRate / 100, 1e-9),
-    `(移転率${autoRate.toFixed(1)}%)`);
-
-  // 譲渡先も不出馬なら移転しない
-  const bothOut = engine.simulate(data, {
-    withdrawn: { [from.id]: true, [to.id]: true },
-    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+  check("手動配分: 空配分は全て棄権で誰にも上乗せされない",
+    near(allAbstain.candResult[to.id].share, baseToShare, 1e-9) &&
+    allAbstain.allocationResults[from.id].abstentionShare === 100);
+  // 合計100%超の手動配分は比例縮小される（画面側でも制限する）
+  const over = engine.resolveVoteAllocation({
+    fromParty: "dpj",
+    recipients: [{ id: to.id, party: "ldp" }, { id: third.id, party: "jcp" }],
+    manualShares: { [to.id]: 80, [third.id]: 80 }
   });
-  check("譲渡先も不出馬なら移転しない",
-    bothOut.districtResults
-      .find((dr) => dr.district.districtId === district.districtId)
-      .transfers.length === 0);
-
-  // 譲渡先が他選挙区の候補なら移転しない（候補者単位の譲渡）
-  const other = data.constituencies.find((d) => d.districtId !== district.districtId)
-    .candidates[0];
-  const crossDistrict = engine.simulate(data, {
+  check("手動配分: 合計100%超は比例縮小して100%以内に収める",
+    over.normalized && near(over.totalShare, 100, 1e-9) &&
+    over.allocations.every((a) => near(a.share, 50, 1e-9)));
+  check("手動配分設定の検証でも合計100%超は比例縮小される",
+    near(Object.values(engine.sanitizeVoteAllocations(
+      { x: { a: 80, b: 80 } }).x).reduce((a, v) => a + v, 0), 100, 1e-9) &&
+    JSON.stringify(engine.sanitizeVoteAllocations({ x: {} })) ===
+      JSON.stringify({ x: {} }));
+  // 手動配分は思想座標を変更しても上書きされず、自動配分は追従する
+  const coords = { dpj: [-5, -5, 5, -5, -5], ldp: [5, 5, -5, 5, 5] };
+  const manualMoved = engine.simulate(data, {
     withdrawn: { [from.id]: true },
-    voteTransfers: { [from.id]: { to: other.id, rate: 50 } }
+    voteAllocations: { [from.id]: { [to.id]: 50 } },
+    ideologyCoords: coords
   });
-  check("譲渡先が他選挙区なら移転しない",
-    near(crossDistrict.candResult[to.id].share, baseToShare, 1e-9) &&
-    crossDistrict.districtResults.every((dr) => dr.transfers.length === 0));
-
-  // 出馬中の候補に譲渡設定が残っていても移転は起きない（不出馬時に有効）
+  const autoMoved = engine.simulate(data, {
+    withdrawn: { [from.id]: true }, ideologyCoords: coords
+  });
+  const autoBefore = engine.simulate(data, { withdrawn: { [from.id]: true } });
+  const shareTo = (r) => r.allocationResults[from.id].allocations
+    .find((a) => a.toId === to.id).share;
+  check("手動配分は思想座標の変更で上書きされない",
+    near(shareTo(manualMoved), 50, 1e-9));
+  check("自動配分は思想座標の変更に追従する",
+    !near(shareTo(autoMoved), shareTo(autoBefore), 1e-6),
+    `(${shareTo(autoBefore).toFixed(1)}%→${shareTo(autoMoved).toFixed(1)}%)`);
+  // 出馬中の候補に手動配分が残っていても配分は起きない
   const dormant = engine.simulate(data, {
-    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+    voteAllocations: { [from.id]: { [to.id]: 100 } }
   });
-  check("出馬中は譲渡設定があっても得票は変わらない",
+  check("出馬中は手動配分設定があっても得票は変わらない",
     near(dormant.candResult[to.id].share, baseToShare, 1e-9) &&
     total(dormant) === 480 && dormant.tally.ldp.total === 294);
+  // 他選挙区の候補への手動配分は棄権扱い
+  const other = data.constituencies.find((d) => d.districtId !== district.districtId)
+    .candidates[0];
+  const cross = engine.simulate(data, {
+    withdrawn: { [from.id]: true },
+    voteAllocations: { [from.id]: { [other.id]: 60 } }
+  });
+  check("他選挙区への手動配分は再正規化せず棄権扱い",
+    near(cross.candResult[to.id].share, baseToShare, 1e-9) &&
+    near(cross.allocationResults[from.id].lostShare, 60, 1e-9) &&
+    cross.allocationResults[from.id].abstentionShare === 100);
+}
 
-  // 複数の撤退候補から同じ相手への移転は合算される
+// ---- 9. 配分先が後から不出馬になった場合 ----
+{
+  const district = data.constituencies.find((d) =>
+    ["ldp", "dpj", "jcp", "ishin"].every((p) =>
+      d.candidates.some((c) => c.party === p)));
+  const from = district.candidates.find((c) => c.party === "dpj");
+  const to = district.candidates.find((c) => c.party === "ldp");
+  const third = district.candidates.find((c) => c.party === "jcp");
+  // 自動配分: 残存候補で再計算（再正規化）され、残りの配分が増える
+  const before = engine.simulate(data, { withdrawn: { [from.id]: true } });
+  const after = engine.simulate(data, {
+    withdrawn: { [from.id]: true, [third.id]: true }
+  });
+  const shareTo = (r) => r.allocationResults[from.id].allocations
+    .find((a) => a.toId === to.id).share;
+  check("自動配分: 配分先が不出馬になると残存候補で再正規化される",
+    after.allocationResults[from.id].allocations
+      .every((a) => a.toId !== third.id) &&
+    after.allocationResults[from.id].totalShare <= 100 + 1e-9 &&
+    shareTo(after) > shareTo(before),
+    `(自民への配分 ${shareTo(before).toFixed(1)}%→${shareTo(after).toFixed(1)}%)`);
+  // 手動配分: 再正規化せず、不出馬になった配分先の分は棄権
+  const manual = engine.simulate(data, {
+    withdrawn: { [from.id]: true, [third.id]: true },
+    voteAllocations: { [from.id]: { [to.id]: 50, [third.id]: 30 } }
+  });
+  const ms = manual.allocationResults[from.id];
+  check("手動配分: 配分先が不出馬になった分は再正規化せず棄権",
+    near(ms.totalShare, 50, 1e-9) && near(ms.lostShare, 30, 1e-9) &&
+    near(ms.abstentionShare, 50, 1e-9) &&
+    // 自民候補の上乗せは民主候補の手動50%分＋共産候補自身の自動配分分
+    near(manual.candResult[to.id].transferredIn,
+      manual.withdrawnShares[from.id] * 0.5 +
+        manual.withdrawnShares[third.id] *
+          manual.allocationResults[third.id].allocations
+            .find((a) => a.toId === to.id).share / 100, 1e-9));
+}
+
+// ---- 10. 複数候補の撤退は独立に配分して合算 ----
+{
+  const district = data.constituencies.find((d) =>
+    ["ldp", "dpj", "jcp"].every((p) => d.candidates.some((c) => c.party === p)));
+  const from = district.candidates.find((c) => c.party === "dpj");
+  const to = district.candidates.find((c) => c.party === "ldp");
   const third = district.candidates.find((c) => c.party === "jcp");
   const multi = engine.simulate(data, {
     withdrawn: { [from.id]: true, [third.id]: true },
-    voteTransfers: {
-      [from.id]: { to: to.id, rate: 50 },
-      [third.id]: { to: to.id, rate: 100 }
+    voteAllocations: {
+      [from.id]: { [to.id]: 50 },
+      [third.id]: { [to.id]: 100 }
     }
   });
-  check("複数の撤退候補からの移転は合算される",
+  check("複数撤退: 手動配分の上乗せは合算される",
     near(multi.candResult[to.id].share,
-      baseToShare + multi.withdrawnShares[from.id] * 0.5 +
-        multi.withdrawnShares[third.id], 1e-9));
+      base.candResult[to.id].share + multi.withdrawnShares[from.id] * 0.5 +
+        multi.withdrawnShares[third.id], 1e-9) &&
+    near(multi.candResult[to.id].transferredIn,
+      multi.withdrawnShares[from.id] * 0.5 + multi.withdrawnShares[third.id],
+      1e-9));
+  const multiAuto = engine.simulate(data, {
+    withdrawn: { [from.id]: true, [third.id]: true }
+  });
+  const expectedIn = [from.id, third.id].reduce((sum, id) => {
+    const a = multiAuto.allocationResults[id].allocations
+      .find((x) => x.toId === to.id);
+    return sum + (a ? multiAuto.withdrawnShares[id] * a.share / 100 : 0);
+  }, 0);
+  check("複数撤退: 自動配分もそれぞれ独立に配分して合算される",
+    near(multiAuto.candResult[to.id].transferredIn, expectedIn, 1e-9) &&
+    [from.id, third.id].every((id) =>
+      multiAuto.allocationResults[id].totalShare <= 100 + 1e-9));
 }
 
-// ---- 7. 一本化で当選者が変わる例 ----
+// ---- 11. 一本化で当選者が変わる例 ----
 {
-  // 3位候補が撤退して票を2位へ譲ると1位を逆転できる選挙区を探す
   let flipped = null;
   for (const dr of base.districtResults) {
     if (dr.rows.length < 3) continue;
@@ -430,7 +584,9 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     if (second.share + third.share > first.share && third.share > 0) {
       const r = engine.simulate(data, {
         withdrawn: { [third.candidate.id]: true },
-        voteTransfers: { [third.candidate.id]: { to: second.candidate.id, rate: 100 } }
+        voteAllocations: {
+          [third.candidate.id]: { [second.candidate.id]: 100 }
+        }
       });
       const after = r.districtResults
         .find((x) => x.district.districtId === dr.district.districtId);
@@ -440,13 +596,65 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       }
     }
   }
-  check("候補者一本化（撤退＋譲渡）で当選者が変わる選挙区がある",
+  check("候補者一本化（撤退＋手動配分100%）で当選者が変わる選挙区がある",
     !!flipped,
     flipped ? `(${flipped.district.districtName}: ${flipped.third.candidate.name}→` +
       `${flipped.second.candidate.name}が${flipped.first.candidate.name}を逆転)` : "");
 }
 
-// ---- 8. 設定のJSON往復（固定票・座標・譲渡先/移転率） ----
+// ---- 12. 旧設定（譲る相手指定）の移行 ----
+{
+  check("旧設定移行: 手動移転率はその相手への一本化配分になる",
+    JSON.stringify(engine.migrateLegacyVoteTransfer(
+      { to: "x", rate: 42 }, 70)) === JSON.stringify({ x: 42 }));
+  check("旧設定移行: 自動計算だった場合は移行時点の自動計算値を使う",
+    JSON.stringify(engine.migrateLegacyVoteTransfer(
+      { to: "x", rate: null }, 53.5)) === JSON.stringify({ x: 53.5 }) &&
+    engine.migrateLegacyVoteTransfer(null, 50) === null &&
+    engine.migrateLegacyVoteTransfer({}, 50) === null);
+  const district = data.constituencies.find((d) =>
+    ["ldp", "dpj", "jcp"].every((p) => d.candidates.some((c) => c.party === p)));
+  const from = district.candidates.find((c) => c.party === "dpj");
+  const to = district.candidates.find((c) => c.party === "ldp");
+  const third = district.candidates.find((c) => c.party === "jcp");
+  // エンジンに旧形式を渡しても一本化配分として扱われる
+  const legacyManual = engine.simulate(data, {
+    withdrawn: { [from.id]: true },
+    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+  });
+  check("旧設定移行: voteTransfers（手動50%）は一本化配分として効く",
+    near(legacyManual.candResult[to.id].share,
+      base.candResult[to.id].share +
+        legacyManual.withdrawnShares[from.id] * 0.5, 1e-9) &&
+    near(legacyManual.candResult[third.id].share,
+      base.candResult[third.id].share, 1e-9) &&
+    legacyManual.allocationResults[from.id].manual);
+  const legacyAuto = engine.simulate(data, {
+    withdrawn: { [from.id]: true },
+    voteTransfers: { [from.id]: { to: to.id, rate: null } }
+  });
+  const autoRate = engine.autoTransferRate({
+    fromParty: "dpj", toParty: "ldp",
+    fromProfile: data.profiles[from.id], toProfile: data.profiles[to.id]
+  }).rate;
+  check("旧設定移行: voteTransfers（自動計算）は自動計算値の一本化配分になる",
+    near(legacyAuto.candResult[to.id].share,
+      base.candResult[to.id].share +
+        legacyAuto.withdrawnShares[from.id] * autoRate / 100, 1e-9) &&
+    near(legacyAuto.candResult[third.id].share,
+      base.candResult[third.id].share, 1e-9),
+    `(配分${autoRate.toFixed(1)}%)`);
+  // 新形式がある候補では新形式を優先する
+  const both = engine.simulate(data, {
+    withdrawn: { [from.id]: true },
+    voteAllocations: { [from.id]: { [third.id]: 100 } },
+    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+  });
+  check("旧設定移行: voteAllocations がある場合はそちらを優先する",
+    near(both.candResult[to.id].share, base.candResult[to.id].share, 1e-9));
+}
+
+// ---- 13. 設定のJSON往復（固定票・座標・手動配分） ----
 {
   const district = data.constituencies.find((d) =>
     ["ldp", "dpj"].every((p) => d.candidates.some((c) => c.party === p)));
@@ -461,7 +669,7 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     indFixedVoteShares: { [indCand.id]: 15 },
     ideologyCoords: { dpj: [3, 2, -2, 2, 4] },
     withdrawn: { [from.id]: true },
-    voteTransfers: { [from.id]: { to: to.id, rate: 42 } }
+    voteAllocations: { [from.id]: { [to.id]: 42 } }
   };
   const restored = JSON.parse(JSON.stringify(state));
   const r1 = engine.simulate(data, state);
@@ -473,7 +681,6 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       base.candResult[indCand.id].share * (0.15 + 0.85 * 2), 1e-9));
   check("新項目のない旧形式の状態でも史実再現する",
     total(engine.simulate(data, { supportFactors: {}, withdrawn: {} })) === 480);
-  // version 6以前の設定にあった形（fixedVoteShares のみ）でも壊れない
   const legacy = engine.simulate(data, {
     supportFactors: { komei: 2.0 },
     fixedVoteShares: {
@@ -483,10 +690,8 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   });
   check("旧形式（version 6）の固定票設定でもシミュレーションできる",
     total(legacy) === 480);
-  // 旧設定（version 7以前）の4軸座標でも、エネルギー軸に初期値を補って
-  // 移転率が計算される（4軸を手動変更していた政党もその値を保持する）
   const legacyCoords = { dpj: [2, 1, -1, 1], mirai: [4, 3, -4, 3] };
-  check("旧4軸座標の移転率はエネルギー軸初期値補完後の5軸計算と一致する",
+  check("旧4軸座標の配分の重みはエネルギー軸初期値補完後の5軸計算と一致する",
     near(engine.autoTransferRate({
       fromParty: "dpj", toParty: "mirai", coords: legacyCoords
     }).rate, 53.45, 0.01));
@@ -494,5 +699,5 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     total(engine.simulate(data, { ideologyCoords: legacyCoords })) === 480);
 }
 
-console.log(ok ? "\n移転率・固定票検証: 全項目OK" : "\n移転率・固定票検証: NGあり");
+console.log(ok ? "\n票の配分・固定票検証: 全項目OK" : "\n票の配分・固定票検証: NGあり");
 process.exit(ok ? 0 : 1);

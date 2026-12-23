@@ -63,15 +63,39 @@ check("開票終了後に結果表示へつなげる（自動遷移＋最終結�
   app.includes("countingAutoTimer") && app.includes('setCountingView("results")'));
 check("組閣段は首班指名の結果から開く（unlockFormation）",
   app.includes("function unlockFormation") && app.includes("formationUnlocked"));
-check("設定はversion 9（思想座標5軸・組閣自動提案、旧設定は移行）",
-  app.includes("version: 9") && app.includes("sanitizeIdeologyCoords") &&
-  app.includes("settingsVersion < 9"));
+check("設定はversion 10（票の自動配分・手動配分、旧譲渡設定は移行）",
+  app.includes("version: 10") && app.includes("sanitizeIdeologyCoords") &&
+  app.includes("settingsVersion < 9") &&
+  app.includes("voteAllocations") &&
+  app.includes("sanitizeVoteAllocations(c.voteAllocations, c.voteTransfers)"));
+check("票の配分UIは自動配分内訳＋配分先ごとのスライダー（譲る相手選択は廃止）",
+  app.includes("allocationRowHtml") &&
+  app.includes("data-allocation-to") &&
+  app.includes("自動配分に戻す") &&
+  app.includes("棄権・白票") &&
+  !app.includes("data-transfer-to") &&
+  !html.includes("票を譲る相手") &&
+  html.includes("票の配分"));
 check("組閣は自動提案の初期配置＋根拠表示＋空欄／再適用ボタン",
   app.includes("suggestFormationCabinet") &&
   app.includes("初期配置は自動提案です") &&
   app.includes('id="clear-formation"') &&
   app.includes('id="reapply-formation"') &&
   app.includes("basisLabel"));
+// 議員ピッカーは該当者全員を表示する（先頭200人の上限があると氏名順の
+// 後半の議員が検索なしでは選択できず、他党候補を選べないように見える）。
+// 絞り込み初期値は全政党・全会派、首班指名・決選とも当選議員全員がプール。
+check("議員ピッカーに表示上限がなく、絞り込み初期値は全政党・全会派",
+  !app.includes("rows.slice(0, 200)") &&
+  !app.includes("先頭200人を表示") &&
+  app.includes("var shown = rows;") &&
+  app.includes('document.getElementById("picker-party").value = "";') &&
+  app.includes('document.getElementById("picker-caucus").value = "";') &&
+  html.includes('<option value="">全政党</option>') &&
+  html.includes('<option value="">全会派</option>'));
+check("首班指名・決選投票のピッカーは当選議員全員（elected）をプールにする",
+  (app.match(/pool: elected,/g) || []).length === 2 &&
+  app.includes("data-pick-pm-vote") && app.includes("data-pick-pm-runoff"));
 check("思想座標スライダーは5軸分を描画する（IDEOLOGY_AXES駆動）",
   app.includes("engine.IDEOLOGY_AXES.forEach") &&
   app.includes("ideology-party") && css.includes(".ideology-row"));

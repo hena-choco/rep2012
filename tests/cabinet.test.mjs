@@ -266,6 +266,42 @@ check("連立指名: 安倍晋三325票・組閣母体は自民＋公明",
   ["ldp", "komei"].every((g) => pmCoalition.nominatingParties.includes(g)),
   JSON.stringify(pmCoalition.nominatingParties));
 
+// 他党候補の指名: どの政党からも他党の当選議員を指名できる
+// （民主党→安倍晋三、自民党→海江田万里。票数と組閣母体に反映される）
+const pmCross = engine.pmElection(houseTally, senateTally,
+  { ...votes, komei: "安倍晋三", dpj: "安倍晋三", ldp: "海江田万里" }, {});
+check("他党指名: 民主党は安倍晋三、自民党は海江田万里を指名できる",
+  pmCross.house.round1["安倍晋三"] === 31 + 57 &&
+  pmCross.house.round1["海江田万里"] === 294 &&
+  pmCross.winner === "海江田万里" &&
+  JSON.stringify(pmCross.nominatingParties) === JSON.stringify(["ldp"]),
+  JSON.stringify(pmCross.house.round1));
+
+// 決選投票でも他党候補を指名できる（民主党が決選で安倍晋三へ、
+// 日本維新の会が決選で海江田万里へ投票するケース）
+const pmRunoffCross = engine.pmElection(
+  { ldp: 200, dpj: 150, ishin: 130 }, { ldp: 80, dpj: 90, ishin: 72 },
+  { ldp: "安倍晋三", dpj: "野田佳彦", ishin: "石原慎太郎" },
+  { dpj: "安倍晋三" });
+check("決選投票の他党指名: 民主党が安倍晋三へ投票して勝者・母体に反映",
+  pmRunoffCross.house.decisiveRound === 2 &&
+  pmRunoffCross.house.runoff["安倍晋三"] === 350 &&
+  pmRunoffCross.winner === "安倍晋三" &&
+  pmRunoffCross.nominatingParties.includes("ldp") &&
+  pmRunoffCross.nominatingParties.includes("dpj"),
+  JSON.stringify(pmRunoffCross.house));
+const pmRunoffCross2 = engine.pmElection(
+  { ldp: 200, dpj: 150, ishin: 130 }, { ldp: 80, dpj: 90, ishin: 72 },
+  { ldp: "安倍晋三", dpj: "海江田万里", ishin: "石原慎太郎" },
+  { ishin: "海江田万里" });
+check("決選投票の他党指名: 日本維新の会が海江田万里へ投票して勝者・母体に反映",
+  pmRunoffCross2.house.decisiveRound === 2 &&
+  pmRunoffCross2.house.runoff["海江田万里"] === 280 &&
+  pmRunoffCross2.winner === "海江田万里" &&
+  pmRunoffCross2.nominatingParties.includes("dpj") &&
+  pmRunoffCross2.nominatingParties.includes("ishin"),
+  JSON.stringify(pmRunoffCross2.house));
+
 // 無所属議員の所属政党見直し: 2012年総選挙で政党から出馬した解散前無所属議員は
 // その政党表示とし、亀井静香は日本未来の党（候補者データでも未来・中国ブロック重複）
 const houseByName = Object.fromEntries(data.houseMembers.map((m) => [m.name, m]));

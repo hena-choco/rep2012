@@ -44,7 +44,7 @@ input[type=range] { width: 100%; }
 .subview-tabs button.active { background: #1a5276; color: #fff; font-weight: bold; }
 #formation-stage { margin-top: 28px; border-top: 2px solid #1a5276; padding-top: 8px; }
 
-/* 候補者調整: 不出馬候補の票の譲渡先・移転率 */
+/* 候補者調整: 不出馬候補の票の配分（自動配分・手動配分） */
 .transfer-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
   background: #eaf2f8; border-left: 3px solid #1a5276; border-radius: 3px;
   padding: 5px 10px; margin: 2px 0 6px 46px; font-size: 13px; }
@@ -185,3 +185,11 @@ select.cabinet-select { min-width: 220px; padding: 4px; }
   line-height: 1.6; white-space: nowrap; margin: 1px 0; }
 .cabinet-summary { background: #fff; border-left: 3px solid #1a5276;
   padding: 8px 12px; margin-bottom: 6px; font-size: 14px; }
+
+.allocation-row { display: block; }
+.allocation-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.allocation-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 2px 0 2px 12px; }
+.allocation-name { min-width: 180px; }
+.allocation-warning { color: #1a5276; font-weight: bold; }
+@media (max-width: 860px) { .allocation-name { min-width: 0; } }

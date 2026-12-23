@@ -69,15 +69,15 @@ const tab = (w, name) =>
     d.querySelector("#ideology-sliders").textContent.includes("エネルギー") &&
     d.querySelector("#ideology-sliders").textContent.includes("原発推進") &&
     d.querySelector("#ideology-sliders").textContent.includes("脱原発"));
-  check("移転率の例が表示される（民主→未来 約53%）",
-    /民主党→日本未来の党の移転率は約53%/.test(
+  check("配分の重みの例が表示される（民主→未来 約53%）",
+    /民主党→日本未来の党への配分の重みは約53%/.test(
       d.querySelector("#transfer-example").textContent),
     `(${d.querySelector("#transfer-example").textContent.slice(0, 40)}…)`);
   // エネルギー軸スライダーを動かすと例の移転率が変わる
   const energy = boxes[5].querySelectorAll("input[type=range]")[4]; // 日本未来の党
   energy.value = "0";
   energy.dispatchEvent(new w.Event("input", { bubbles: true }));
-  check("エネルギー軸の調整で移転率の例が更新される",
+  check("エネルギー軸の調整で配分の重みの例が更新される",
     !/約53%/.test(d.querySelector("#transfer-example").textContent),
     `(${d.querySelector("#transfer-example").textContent.slice(0, 40)}…)`);
 
@@ -162,8 +162,8 @@ const tab = (w, name) =>
     dpjEnergy === "0" && miraiEnergy === "5",
     `(民主${dpjEnergy}・未来${miraiEnergy})`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("保存し直すと version 9・5軸座標になる",
-    saved.version === 9 && saved.ideologyCoords.mirai.length === 5 &&
+  check("保存し直すと version 10・5軸座標になる",
+    saved.version === 10 && saved.ideologyCoords.mirai.length === 5 &&
     saved.ideologyCoords.mirai[4] === 5);
   w.close();
 }
@@ -193,6 +193,223 @@ const tab = (w, name) =>
     text2.includes("麻生太郎") &&
     (text2.match(/（空席）/g) || []).length === 13);
   w2.close();
+}
+
+
+// ---- 票の配分UI（自動配分内訳・手動配分・自動配分に戻す） ----
+{
+  const w = load("http://localhost/");
+  const d = w.document;
+  tab(w, "candidates");
+  // 宮城第1区の未来候補・横田匡人を不出馬にする
+  const search = d.querySelector("#district-search");
+  search.value = "宮城第1区";
+  search.dispatchEvent(new w.Event("input", { bubbles: true }));
+  const rows = [...d.querySelectorAll(".cand-row")];
+  const miraiRow = rows.find((r) => r.textContent.includes("横田匡人"));
+  check("候補者調整で未来候補が見つかる", !!miraiRow);
+  miraiRow.querySelector("[data-withdraw]").click();
+  const box = d.querySelector(".allocation-row");
+  check("不出馬で票の自動配分内訳が表示される（配分先・棄権分）",
+    !!box && box.textContent.includes("票の配分（自動）") &&
+    box.textContent.includes("郡和子") &&
+    box.textContent.includes("棄権・白票") &&
+    box.querySelectorAll("[data-allocation-to]").length === 5,
+    `(${box ? box.textContent.replace(/\s+/g, " ").slice(0, 120) : "なし"}…)`);
+  check("譲る相手を選ぶUIは廃止されている",
+    !d.querySelector("[data-transfer-to]"));
+  // 他候補を0にして郡和子へ一本化する（手動配分）
+  const sliders = [...box.querySelectorAll("[data-allocation-to]")];
+  for (const input of sliders) {
+    const line = input.closest(".allocation-line");
+    input.value = line.textContent.includes("郡和子") ? "80" : "0";
+    input.dispatchEvent(new w.Event("input", { bubbles: true }));
+    input.dispatchEvent(new w.Event("change", { bubbles: true }));
+  }
+  const manualBox = d.querySelector(".allocation-row");
+  check("スライダーで他候補を0にして一本化できる（手動配分・合計80%）",
+    manualBox.textContent.includes("票の配分（手動）") &&
+    manualBox.textContent.includes("合計 80%") &&
+    manualBox.textContent.includes("棄権・白票 20%") &&
+    !!manualBox.querySelector("[data-allocation-auto]"),
+    `(${manualBox.textContent.replace(/\s+/g, " ").slice(0, 120)}…)`);
+  const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("手動配分が version 10 設定に保存される",
+    saved.version === 10 &&
+    Object.values(saved.voteAllocations).some((shares) =>
+      Object.values(shares).includes(80)));
+  // 合計100%超は制限される
+  const manualSliders = [...manualBox.querySelectorAll("[data-allocation-to]")];
+  const other = manualSliders.find((input) =>
+    !input.closest(".allocation-line").textContent.includes("郡和子"));
+  other.value = "50";
+  other.dispatchEvent(new w.Event("input", { bubbles: true }));
+  check("手動配分の合計100%超は制限され警告が出る",
+    Number(other.value) <= 20 &&
+    manualBox.textContent.includes("合計が100%を超えるため制限しました"),
+    `(制限後 ${other.value}%)`);
+  other.dispatchEvent(new w.Event("change", { bubbles: true }));
+  // 自動配分に戻す
+  d.querySelector("[data-allocation-auto]").click();
+  const autoBox = d.querySelector(".allocation-row");
+  check("「自動配分に戻す」で自動配分に戻る",
+    autoBox.textContent.includes("票の配分（自動）") &&
+    !autoBox.querySelector("[data-allocation-auto]"));
+  w.close();
+}
+
+// ---- 旧設定（version 9・譲る相手指定）の移行 ----
+{
+  // 宮城第1区: 横田匡人（未来）→郡和子（民主）へ手動50%で譲渡していた設定。
+  // 候補者IDはデータから引く代わりに、保存済み設定の形を再現するため
+  // 画面スモークではIDを固定せず、移行結果の形だけを確認する。
+  const w0 = load("http://localhost/");
+  const data = w0.SIM_DATA;
+  const district = data.constituencies.find((x) =>
+    x.candidates.some((c) => c.name === "横田匡人"));
+  const from = district.candidates.find((c) => c.name === "横田匡人");
+  const to = district.candidates.find((c) => c.name === "郡和子");
+  w0.close();
+  const legacy = {
+    version: 9,
+    withdrawn: { [from.id]: true },
+    voteTransfers: { [from.id]: { to: to.id, rate: 50 } }
+  };
+  const w = load("http://localhost/", legacy);
+  const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("旧設定の譲渡指定は一本化配分として移行し version 10 で保存される",
+    saved.version === 10 && !("voteTransfers" in saved) &&
+    saved.voteAllocations[from.id][to.id] === 50 &&
+    Object.keys(saved.voteAllocations[from.id]).length === 1);
+  tab(w, "candidates");
+  const search = w.document.querySelector("#district-search");
+  search.value = district.districtName;
+  search.dispatchEvent(new w.Event("input", { bubbles: true }));
+  const box = w.document.querySelector(".allocation-row");
+  check("移行後は手動配分として表示される（郡和子50%・棄権50%）",
+    !!box && box.textContent.includes("票の配分（手動）") &&
+    box.textContent.includes("合計 50%") &&
+    box.textContent.includes("棄権・白票 50%"));
+  w.close();
+  // 自動計算だった譲渡指定は移行時点の自動計算値の一本化配分になる
+  const legacyAuto = {
+    version: 9,
+    withdrawn: { [from.id]: true },
+    voteTransfers: { [from.id]: { to: to.id, rate: null } }
+  };
+  const w2 = load("http://localhost/", legacyAuto);
+  const saved2 = JSON.parse(w2.localStorage.getItem("rep2012-settings-v2"));
+  const migrated = saved2.voteAllocations[from.id][to.id];
+  check("旧設定の自動計算譲渡は自動計算値（未来→民主 約53%）の一本化配分になる",
+    Math.abs(migrated - 53.5) < 1 &&
+    Object.keys(saved2.voteAllocations[from.id]).length === 1,
+    `(${migrated.toFixed(1)}%)`);
+  w2.close();
+}
+
+// ---- 議員ピッカー全件表示と首班指名の他党指名 ----
+// 以前は先頭200人しか表示されず、氏名順で200人目以降の議員（野田佳彦など）は
+// 検索しないと選択できなかった。該当者全員が表示・選択できることを確認する。
+{
+  const pickerButtons = (d) =>
+    [...d.querySelectorAll("#picker-list [data-picker-select]")];
+  const pickByName = (d, name) => {
+    const b = pickerButtons(d).find((x) => x.dataset.pickerSelect === name);
+    if (b) b.click();
+    return !!b;
+  };
+
+  const w = load("http://localhost/");
+  const d = w.document;
+  tab(w, "pm");
+  check("首班指名デフォルトは安倍晋三325票（自民294＋公明31）",
+    d.querySelector("#pm-vote").textContent.includes("安倍晋三 325票"));
+  // 民主党の投票先ピッカー: 全政党・全会派が初期値で当選議員480人全員を表示
+  d.querySelector('[data-pick-pm-vote="dpj"]').click();
+  const buttons = pickerButtons(d);
+  const nodaIndex = buttons.findIndex(
+    (b) => b.dataset.pickerSelect === "野田佳彦");
+  check("首班指名ピッカーは当選議員480人全員を表示（200人超・上限なし）",
+    buttons.length === 480 &&
+    d.querySelector("#picker-note").textContent.includes("該当 480人（全員表示）") &&
+    nodaIndex >= 200,
+    `(${buttons.length}人, 野田佳彦は${nodaIndex + 1}番目)`);
+  check("ピッカー絞り込み初期値は全政党・全会派（任意に絞り込める）",
+    d.querySelector("#picker-party").value === "" &&
+    d.querySelector("#picker-caucus").value === "" &&
+    d.querySelector("#picker-party").options[0].textContent === "全政党" &&
+    d.querySelector("#picker-caucus").options[0].textContent === "全会派" &&
+    d.querySelector("#picker-party").options.length > 2);
+  check("民主党が他党候補・安倍晋三を検索なしで指名できる",
+    pickByName(d, "安倍晋三") &&
+    d.querySelector("#pm-vote").textContent.includes("安倍晋三 382票"));
+  // 自民党の投票先ピッカーでも全員表示され、他党候補を選べる
+  d.querySelector('[data-pick-pm-vote="ldp"]').click();
+  check("自民党ピッカーも480人全員を表示し、海江田万里を指名できる",
+    pickerButtons(d).length === 480 && pickByName(d, "海江田万里") &&
+    d.querySelector("#pm-vote").textContent.includes("海江田万里 294票") &&
+    d.querySelector("#pm-vote").textContent.includes("首班指名の勝者: 海江田万里"));
+  const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("他党指名が設定に保存される（民主→安倍晋三・自民→海江田万里・公明デフォルト維持）",
+    saved.pmVotes.dpj === "安倍晋三" && saved.pmVotes.ldp === "海江田万里" &&
+    saved.pmVotes.komei === "安倍晋三",
+    `(${JSON.stringify(saved.pmVotes)})`);
+  w.close();
+
+  // 保存設定を読み込み直しても他党指名が保持される
+  const w2 = load("http://localhost/", saved);
+  tab(w2, "pm");
+  check("設定読み込み後も他党指名を保持（海江田万里294票・安倍晋三88票）",
+    w2.document.querySelector("#pm-vote").textContent
+      .includes("海江田万里 294票") &&
+    w2.document.querySelector("#pm-vote").textContent
+      .includes("安倍晋三 88票"));
+  w2.close();
+
+  // 内閣編成・組閣のピッカーでも同じく全員表示される
+  const w3 = load("http://localhost/");
+  const d3 = w3.document;
+  tab(w3, "cabinet-pre");
+  d3.querySelector("[data-pick-lineup]").click();
+  check("内閣編成ピッカーは衆参＋民間722人全員を表示",
+    pickerButtons(d3).length === 722,
+    `(${pickerButtons(d3).length}人)`);
+  d3.querySelector("#picker-cancel").click();
+  tab(w3, "pm");
+  d3.querySelector("#go-formation").click();
+  d3.querySelectorAll("[data-pick-formation]")[1].click();
+  check("組閣ピッカーも母体議員を200人超・全員表示",
+    pickerButtons(d3).length > 200 &&
+    d3.querySelector("#picker-note").textContent
+      .includes(`該当 ${pickerButtons(d3).length}人（全員表示）`),
+    `(${pickerButtons(d3).length}人)`);
+  d3.querySelector("#picker-cancel").click();
+  w3.close();
+
+  // 決選投票: 自民支持率を半分にし公明が野田佳彦へ投票すると過半数に
+  // 届かず決選になる。決選ピッカーでも全員表示・他党指名ができる。
+  const w4 = load("http://localhost/", {
+    version: 10, support: { ldp: 12.35 }, pmVotes: { komei: "野田佳彦" }
+  });
+  const d4 = w4.document;
+  tab(w4, "pm");
+  check("過半数に届かない場合は決選投票の投票先欄が出る",
+    !!d4.querySelector('[data-pick-pm-runoff="dpj"]') &&
+    d4.querySelector("#pm-vote").textContent.includes("決選投票"));
+  d4.querySelector('[data-pick-pm-runoff="dpj"]').click();
+  check("決選投票ピッカーも当選議員480人全員を表示（全政党・全会派が初期値）",
+    pickerButtons(d4).length === 480 &&
+    d4.querySelector("#picker-party").value === "" &&
+    d4.querySelector("#picker-caucus").value === "",
+    `(${pickerButtons(d4).length}人)`);
+  check("民主党が決選投票で他党候補・安倍晋三を指名できる",
+    pickByName(d4, "安倍晋三") &&
+    d4.querySelector("#pm-vote").textContent.includes("首班指名の勝者: 安倍晋三"));
+  const saved4 = JSON.parse(w4.localStorage.getItem("rep2012-settings-v2"));
+  check("決選投票の他党指名が設定に保存される",
+    saved4.pmRunoffVotes.dpj === "安倍晋三",
+    `(${JSON.stringify(saved4.pmRunoffVotes)})`);
+  w4.close();
 }
 
 console.log(ok ? "\n画面スモーク検証: 全項目OK" : "\n画面スモーク検証: NGあり");
