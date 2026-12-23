@@ -63,8 +63,15 @@ check("開票終了後に結果表示へつなげる（自動遷移＋最終結�
   app.includes("countingAutoTimer") && app.includes('setCountingView("results")'));
 check("組閣段は首班指名の結果から開く（unlockFormation）",
   app.includes("function unlockFormation") && app.includes("formationUnlocked"));
-check("設定はversion 8（思想座標5軸・旧4軸はエネルギー軸初期値で補完）",
-  app.includes("version: 8") && app.includes("sanitizeIdeologyCoords"));
+check("設定はversion 9（思想座標5軸・組閣自動提案、旧設定は移行）",
+  app.includes("version: 9") && app.includes("sanitizeIdeologyCoords") &&
+  app.includes("settingsVersion < 9"));
+check("組閣は自動提案の初期配置＋根拠表示＋空欄／再適用ボタン",
+  app.includes("suggestFormationCabinet") &&
+  app.includes("初期配置は自動提案です") &&
+  app.includes('id="clear-formation"') &&
+  app.includes('id="reapply-formation"') &&
+  app.includes("basisLabel"));
 check("思想座標スライダーは5軸分を描画する（IDEOLOGY_AXES駆動）",
   app.includes("engine.IDEOLOGY_AXES.forEach") &&
   app.includes("ideology-party") && css.includes(".ideology-row"));

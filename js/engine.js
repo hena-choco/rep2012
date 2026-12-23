@@ -654,6 +654,155 @@
     };
   }
 
+  // ---- 組閣のデフォルト配置（自動提案）----
+  // 首相は首班指名の勝者。解散前内閣の閣僚が組閣母体のプール
+  // （当選衆院議員＋参院議員）に残っていれば同じポストへ再任として
+  // 引き継ぎ（兼任もそのまま）、空いた基本ポストは専門分野タグが
+  // ポストに合う閣僚経験者を優先して提案する。同一人物の重複配置は
+  // 避ける（兼任は再任の引き継ぎ分のみ）。追加ポストには提案しない。
+  // 各行に basis（pm / reappointed / suggested / manual / ""）と
+  // basisLabel（根拠表示）を持たせる。提案は初期配置・再適用時のみで、
+  // 手動変更を後から上書きしないのは呼び出し側（app.js）の責務。
+  var FORMATION_POST_SPECIALTY = {
+    "総務大臣": "specInternal", "法務大臣": "specJustice",
+    "外務大臣": "specForeign", "財務大臣": "specFinance",
+    "文部科学大臣": "specEducation", "厚生労働大臣": "specHealth",
+    "農林水産大臣": "specAgriculture", "経済産業大臣": "specEconomy",
+    "国土交通大臣": "specTransport", "環境大臣": "specEnvironment",
+    "防衛大臣": "specDefense", "内閣官房長官": "specCabinet",
+    "復興大臣": "specCabinet"
+  };
+  function formationCandidateTier(post, cand) {
+    var tags = (cand && cand.tags) || [];
+    function has(id) { return tags.indexOf(id) >= 0; }
+    var spec = FORMATION_POST_SPECIALTY[post];
+    var hasSpec = !!(spec && has(spec));
+    var minister = has("minister") || has("pm");
+    if (post === "副総理") {
+      if (has("pm")) return 60;
+      if (minister) return 50;
+      if (has("viceMinister")) return 30;
+      if (has("partyOfficer")) return 20;
+      return 0;
+    }
+    if (hasSpec && minister) return 60;
+    if (hasSpec && has("viceMinister")) return 50;
+    if (hasSpec) return 40;
+    if (minister) return 30;
+    if (has("viceMinister")) return 20;
+    if (has("partyOfficer") || has("localChief")) return 10;
+    return 0;
+  }
+  function formationSuggestionLabel(post, cand) {
+    var tags = (cand && cand.tags) || [];
+    function has(id) { return tags.indexOf(id) >= 0; }
+    var spec = FORMATION_POST_SPECIALTY[post];
+    var parts = [];
+    if (spec && has(spec)) parts.push(TRAIT_TAG_LABEL[spec] || spec);
+    if (has("pm")) parts.push("首相経験");
+    else if (has("minister")) parts.push("閣僚経験");
+    else if (has("viceMinister")) parts.push("副大臣・政務官経験");
+    else if (has("partyOfficer")) parts.push("党役員経験");
+    else if (has("localChief")) parts.push("地方首長経験");
+    if (spec && !has(spec) && parts.length) parts.push("専門タグ一致なし");
+    return "自動提案：" + (parts.join("・") || "候補者プールから提案");
+  }
+  // options: {posts（省略時は基本15）, winner, preCabinet: [{post, name}],
+  //   pool: [{name, tags, wins}]} pool は組閣母体の制約を満たす候補のみ。
+  function suggestFormationCabinet(options) {
+    var opts = options || {};
+    var posts = (opts.posts && opts.posts.length
+      ? opts.posts : FORMATION_DEFAULT_POSTS).slice();
+    var poolByName = {};
+    (opts.pool || []).forEach(function (m) {
+      if (m && m.name && !poolByName[m.name]) poolByName[m.name] = m;
+    });
+    var rows = posts.map(function (post) {
+      return { post: post, member: "", basis: "", basisLabel: "" };
+    });
+    var used = {}; // 自動提案で重複配置しない人物（首相・再任・提案済み）
+    rows.forEach(function (row) {
+      if (row.post === "内閣総理大臣" && opts.winner &&
+          poolByName[opts.winner]) {
+        row.member = opts.winner;
+        row.basis = "pm";
+        row.basisLabel = "首班指名の勝者";
+        used[opts.winner] = true;
+      }
+    });
+    // 再任: 解散前内閣の同じポストの閣僚がプールに残っていれば引き継ぐ。
+    // 落選・組閣母体外の人はプールにいないため置かれない。
+    rows.forEach(function (row) {
+      if (row.member || row.post === "内閣総理大臣") return;
+      var pre = (opts.preCabinet || []).filter(function (e) {
+        var name = e && (e.name || e.member);
+        return e && e.post === row.post && name && poolByName[name];
+      })[0];
+      if (pre) {
+        row.member = pre.name || pre.member;
+        row.basis = "reappointed";
+        row.basisLabel = "再任（解散前内閣）";
+        used[row.member] = true;
+      }
+    });
+    // 空きポストへの提案。専門タグ一致の候補が少ないポストから先に
+    // 埋め、唯一の適任者を他ポストに取られないようにする。
+    var basic = {};
+    FORMATION_DEFAULT_POSTS.forEach(function (p) { basic[p] = true; });
+    var remaining = rows.filter(function (row) {
+      return !row.member && row.post !== "内閣総理大臣" && basic[row.post];
+    });
+    function bestFor(post) {
+      var best = null, bestTier = 0, tierCount = 0;
+      Object.keys(poolByName).forEach(function (name) {
+        if (used[name]) return;
+        var cand = poolByName[name];
+        var tier = formationCandidateTier(post, cand);
+        if (!tier) return;
+        if (tier > bestTier) { bestTier = tier; tierCount = 1; best = cand; }
+        else if (tier === bestTier) {
+          tierCount++;
+          var bw = typeof best.wins === "number" ? best.wins : -1;
+          var cw = typeof cand.wins === "number" ? cand.wins : -1;
+          if (cw > bw || (cw === bw &&
+              String(cand.name).localeCompare(String(best.name), "ja") < 0)) {
+            best = cand;
+          }
+        }
+      });
+      return { cand: best, tier: bestTier, tierCount: tierCount };
+    }
+    while (remaining.length) {
+      var chosen = null, chosenInfo = null;
+      remaining.forEach(function (row) {
+        var info = bestFor(row.post);
+        if (!info.cand) return;
+        if (!chosen || info.tier > chosenInfo.tier ||
+            (info.tier === chosenInfo.tier &&
+             info.tierCount < chosenInfo.tierCount)) {
+          chosen = row; chosenInfo = info;
+        }
+      });
+      if (!chosen) break; // 根拠のある候補がいないポストは空欄のまま
+      chosen.member = chosenInfo.cand.name;
+      chosen.basis = "suggested";
+      chosen.basisLabel = formationSuggestionLabel(chosen.post, chosenInfo.cand);
+      used[chosen.member] = true;
+      remaining = remaining.filter(function (row) { return row !== chosen; });
+    }
+    return rows;
+  }
+  // 「空欄に戻す」: 首相ポスト以外を空欄化する（ポスト自体は残す）。
+  function clearFormationCabinet(rows) {
+    return (rows || []).map(function (row) {
+      if (row && row.post === "内閣総理大臣") return row;
+      var copy = {};
+      Object.keys(row || {}).forEach(function (k) { copy[k] = row[k]; });
+      copy.member = ""; copy.basis = ""; copy.basisLabel = "";
+      return copy;
+    });
+  }
+
   /**
    * 首班指名選挙の計算。
    * houseTally / senateTally: {groupId: 議席数}
@@ -1105,6 +1254,9 @@
     sortCabinetPosts: sortCabinetPosts,
     FORMATION_DEFAULT_POSTS: FORMATION_DEFAULT_POSTS,
     formationDefaultCabinet: formationDefaultCabinet,
+    FORMATION_POST_SPECIALTY: FORMATION_POST_SPECIALTY,
+    suggestFormationCabinet: suggestFormationCabinet,
+    clearFormationCabinet: clearFormationCabinet,
     correction: correction,
     TRAIT_TAGS: TRAIT_TAGS,
     TRAIT_TAG_LABEL: TRAIT_TAG_LABEL,

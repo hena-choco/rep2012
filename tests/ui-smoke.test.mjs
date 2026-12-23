@@ -114,6 +114,19 @@ const tab = (w, name) =>
     postRows === 15, `(${postRows}ポスト)`);
   check("組閣の首相は首班指名の勝者（安倍晋三）",
     d.querySelector("#cabinet-posts").textContent.includes("安倍晋三"));
+  check("組閣の初期配置は自動提案（根拠表示・空欄なし）",
+    d.querySelector("#cabinet-posts").textContent.includes("自動提案") &&
+    d.querySelector("#cabinet-posts").textContent.includes("専門：") &&
+    !d.querySelector("#cabinet-posts").textContent.includes("（空席）"));
+  d.querySelector("#clear-formation").click();
+  check("空欄に戻すと首相以外が空席になる",
+    d.querySelector("#cabinet-posts").textContent.includes("安倍晋三") &&
+    (d.querySelector("#cabinet-posts").textContent.match(/（空席）/g) || [])
+      .length === 14);
+  d.querySelector("#reapply-formation").click();
+  check("自動提案を再適用すると再び埋まる",
+    !d.querySelector("#cabinet-posts").textContent.includes("（空席）") &&
+    d.querySelector("#cabinet-posts").textContent.includes("麻生太郎"));
   w.close();
 }
 
@@ -149,10 +162,37 @@ const tab = (w, name) =>
     dpjEnergy === "0" && miraiEnergy === "5",
     `(民主${dpjEnergy}・未来${miraiEnergy})`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("保存し直すと version 8・5軸座標になる",
-    saved.version === 8 && saved.ideologyCoords.mirai.length === 5 &&
+  check("保存し直すと version 9・5軸座標になる",
+    saved.version === 9 && saved.ideologyCoords.mirai.length === 5 &&
     saved.ideologyCoords.mirai[4] === 5);
   w.close();
+}
+
+// ---- 旧設定（version 8）の組閣移行 ----
+{
+  const posts = ["内閣総理大臣", "副総理", "総務大臣", "法務大臣", "外務大臣",
+    "財務大臣", "文部科学大臣", "厚生労働大臣", "農林水産大臣", "経済産業大臣",
+    "国土交通大臣", "環境大臣", "防衛大臣", "内閣官房長官", "復興大臣"];
+  const untouched = { version: 8, formationCabinet: posts.map((post) => ({
+    post, member: post === "内閣総理大臣" ? "安倍晋三" : ""
+  })) };
+  const w1 = load("http://localhost/#formation", untouched);
+  check("旧設定の未編集組閣は自動提案の新デフォルトへ移行",
+    w1.document.querySelector("#cabinet-posts").textContent
+      .includes("自動提案") &&
+    !w1.document.querySelector("#cabinet-posts").textContent
+      .includes("（空席）"));
+  w1.close();
+  const manual = { version: 8, formationCabinet: posts.map((post) => ({
+    post, member: post === "内閣総理大臣" ? "安倍晋三"
+      : post === "財務大臣" ? "麻生太郎" : ""
+  })) };
+  const w2 = load("http://localhost/#formation", manual);
+  const text2 = w2.document.querySelector("#cabinet-posts").textContent;
+  check("旧設定の手動配置は保持され、自動提案で上書きされない",
+    text2.includes("麻生太郎") &&
+    (text2.match(/（空席）/g) || []).length === 13);
+  w2.close();
 }
 
 console.log(ok ? "\n画面スモーク検証: 全項目OK" : "\n画面スモーク検証: NGあり");
