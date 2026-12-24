@@ -25,10 +25,12 @@
  *   距離から、重み = 5 + 70 × exp(-(距離÷5)²)（%）、距離は5軸差のRMS。
  *   連立・推薦関係なら+15（上限85）、同政党内は90、
  *   無所属・諸派が関わる場合は一律30。
- *   重みの合計が100%を超える場合のみ比例縮小して合計100%に正規化し
- *   （棄権0%）、100%以下の場合はそのまま配分して残りを棄権・白票扱い
- *   とする。撤退候補の予測得票 × 配分%が各候補に上乗せされる。
- *   配分先ごとにスライダーで手動調整でき（合計100%超は不可）、
+ *   自動配分は合計80%を上限とし、最低20%は棄権・白票扱いとする。
+ *   重みの合計が80%を超える場合のみ比例縮小して合計80%にし、
+ *   80%以下の場合はそのまま配分して残りを棄権・白票扱いとする
+ *   （配分先同士の配分比率は重みの比率のまま）。
+ *   撤退候補の予測得票 × 配分%が各候補に上乗せされる。
+ *   配分先ごとにスライダーで手動調整でき（手動配分は合計100%まで可能）、
  *   手動配分は思想座標の変更で上書きされない。自動配分のままなら
  *   座標変更に追従し、配分先が後から不出馬になった場合は残存候補で
  *   再計算（再正規化）する。手動配分では再正規化せず、不出馬になった
@@ -286,15 +288,19 @@
              kind: allied ? "allied" : "distance" };
   }
 
+  // 自動配分の合計上限（%）。最低20%は棄権・白票扱いになる。
+  // 手動配分には適用せず、合計100%まで配分できる。
+  var AUTO_VOTE_ALLOCATION_CAP = 80;
   /**
    * 不出馬候補の票の自動配分（イデオロギー別）。
    * opts: {fromParty, fromProfile,
    *        recipients: [{id, party, profile}]（同じ選挙区の残存候補）,
    *        coords（state.ideologyCoords・省略時は初期値）}
    * 各残存候補への重みは autoTransferRate（従来の移転率式）。
-   * 重み合計が100%を超える場合のみ比例縮小して合計100%にし
-   * （normalized=true・棄権0%）、100%以下ならそのまま配分して
+   * 重み合計が80%を超える場合のみ比例縮小して合計80%にし
+   * （normalized=true・棄権20%）、80%以下ならそのまま配分して
    * 残りを棄権・白票（abstentionShare）とする。
+   * 比例縮小しても配分先同士の配分比率は重みの比率のまま変わらない。
    * 戻り値: {manual:false, normalized, totalWeight, totalShare,
    *          abstentionShare, lostShare:0,
    *          allocations:[{toId, toParty, weight, share, distance,
@@ -316,8 +322,8 @@
     var totalWeight = allocations.reduce(function (a, x) {
       return a + x.weight;
     }, 0);
-    var normalized = totalWeight > 100;
-    var scale = normalized ? 100 / totalWeight : 1;
+    var normalized = totalWeight > AUTO_VOTE_ALLOCATION_CAP;
+    var scale = normalized ? AUTO_VOTE_ALLOCATION_CAP / totalWeight : 1;
     allocations.forEach(function (x) { x.share = x.weight * scale; });
     var totalShare = allocations.reduce(function (a, x) {
       return a + x.share;
@@ -334,8 +340,9 @@
    * 手動配分にない残存候補への配分は0%（一本化は他候補を0にする）。
    * 手動配分の配分先が残存候補にいない場合（後から不出馬・他選挙区へ
    * 移動など）は再正規化せず、その分（lostShare）は棄権扱いになる。
-   * 手動配分の合計が100%を超える設定は画面側で制限するが、エンジン
-   * でも防御的に比例縮小して合計100%以内に収める。
+   * 手動配分には自動配分の上限80%は適用せず、合計100%まで配分できる
+   * （一本化も可能）。合計が100%を超える設定は画面側で制限するが、
+   * エンジンでも防御的に比例縮小して合計100%以内に収める。
    * 手動配分は思想座標を変更しても上書きされない（重み・根拠表示
    * のみ現在の座標で計算する）。
    */
@@ -1191,7 +1198,8 @@
         return { candidate: c, share: predictedShare(c, d), transferredIn: 0 };
       });
       // 票の配分: 不出馬候補の予測得票を、同じ選挙区の残存候補全員へ
-      // 思想座標の近さに応じて配分する（自動配分）。手動配分
+      // 思想座標の近さに応じて配分する（自動配分は合計80%まで、
+      // 最低20%は棄権・白票）。手動配分
       // （voteAllocations）がある候補はその配分を使い、配分先が
       // 不出馬になった分は再正規化せず棄権扱いになる。自動配分は
       // 残存候補で毎回計算するため、配分先が後から不出馬になれば
@@ -1471,6 +1479,7 @@
     ideologyCoords: ideologyCoords,
     isAlliedTransfer: isAlliedTransfer,
     autoTransferRate: autoTransferRate,
+    AUTO_VOTE_ALLOCATION_CAP: AUTO_VOTE_ALLOCATION_CAP,
     autoVoteAllocation: autoVoteAllocation,
     resolveVoteAllocation: resolveVoteAllocation,
     migrateLegacyVoteTransfer: migrateLegacyVoteTransfer,

@@ -76,6 +76,11 @@ check("票の配分UIは自動配分内訳＋配分先ごとのスライダー�
   !app.includes("data-transfer-to") &&
   !html.includes("票を譲る相手") &&
   html.includes("票の配分"));
+check("自動配分は合計80%まで・手動配分は合計100%までの説明がある",
+  html.includes("自動配分は合計80%まで、残りは棄権・白票") &&
+  html.includes("手動では合計100%まで配分できます") &&
+  app.includes("自動配分は合計80%まで、残りは棄権・白票です") &&
+  app.includes("合計100%まで配分できます"));
 check("組閣は自動提案の初期配置＋根拠表示＋空欄／再適用ボタン",
   app.includes("suggestFormationCabinet") &&
   app.includes("初期配置は自動提案です") &&

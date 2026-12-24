@@ -134,6 +134,9 @@
       //   voteAllocations に保存する。旧設定（version 9以前）の
       //   voteTransfers（譲渡先・移転率）は、その相手への一本化配分
       //   （手動配分）として読み込み時に移行する。
+      //   自動配分の合計上限80%（手動配分は合計100%まで）は保存形式に
+      //   影響しないため、versionは10のまま据え置く。保存済みの手動配分・
+      //   移行済み一本化配分は変更しない。
       version: 10, support: state.support,
       fixedVoteShares: state.fixedVoteShares,
       shohaFixedVoteShares: state.shohaFixedVoteShares,
@@ -778,8 +781,9 @@
     });
   }
   // 不出馬候補の票の配分内訳と、配分先ごとのスライダー。
-  // 初期値は残存候補全員へのイデオロギー別自動配分。スライダーを
-  // 動かすと手動配分になり（他候補を0にすれば一本化できる）、
+  // 初期値は残存候補全員へのイデオロギー別自動配分（合計80%まで、
+  // 最低20%は棄権・白票）。スライダーを動かすと手動配分になり
+  // （合計100%まで配分でき、他候補を0にすれば一本化できる）、
   // 思想座標を変更しても上書きされない。「自動配分に戻す」で戻せる。
   // 手動配分の配分先が不出馬・他選挙区になった分は再正規化せず
   // 棄権扱いとして表示する。自動配分は残存候補で再計算される。
@@ -802,7 +806,7 @@
       fmtPct(resolved.abstentionShare, manual) + "</span>" +
       (manual
         ? '<button data-allocation-auto="' + c.id + '">自動配分に戻す</button>'
-        : '<span class="meta">思想座標の近さで残存候補全員へ配分</span>') +
+        : '<span class="meta">思想座標の近さで残存候補全員へ配分（合計80%まで）</span>') +
       '<span class="meta allocation-warning"></span></div>';
     if (!recipients.length) {
       html += '<div class="allocation-line"><span class="meta">' +
@@ -847,11 +851,11 @@
     }
     html += '<div class="allocation-line"><span class="meta">' +
       (manual
-        ? "手動配分は思想座標の変更で上書きされません。合計100%を超える設定は制限します。"
+        ? "手動配分は思想座標の変更で上書きされません。合計100%まで配分できます。"
         : resolved.normalized
-          ? "重み合計 " + Math.round(resolved.totalWeight) +
-            "% を比例縮小して合計100%にしています（棄権0%）。"
-          : "重み合計が100%以下のため残りは棄権・白票扱いです。") +
+          ? "自動配分は合計80%まで、残りは棄権・白票です（重み合計 " +
+            Math.round(resolved.totalWeight) + "% を比例縮小）。"
+          : "自動配分は合計80%まで、残りは棄権・白票です（重み合計が80%以下のためそのまま配分）。") +
       "</span></div></div>";
     return html;
   }

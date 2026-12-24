@@ -210,10 +210,12 @@ const tab = (w, name) =>
   check("候補者調整で未来候補が見つかる", !!miraiRow);
   miraiRow.querySelector("[data-withdraw]").click();
   const box = d.querySelector(".allocation-row");
-  check("不出馬で票の自動配分内訳が表示される（配分先・棄権分）",
+  check("不出馬で票の自動配分内訳が表示される（合計80.0%・棄権20.0%・上限の説明）",
     !!box && box.textContent.includes("票の配分（自動）") &&
     box.textContent.includes("郡和子") &&
-    box.textContent.includes("棄権・白票") &&
+    box.textContent.includes("合計 80.0%") &&
+    box.textContent.includes("棄権・白票 20.0%") &&
+    box.textContent.includes("自動配分は合計80%まで、残りは棄権・白票") &&
     box.querySelectorAll("[data-allocation-to]").length === 5,
     `(${box ? box.textContent.replace(/\s+/g, " ").slice(0, 120) : "なし"}…)`);
   check("譲る相手を選ぶUIは廃止されている",
@@ -238,22 +240,40 @@ const tab = (w, name) =>
     saved.version === 10 &&
     Object.values(saved.voteAllocations).some((shares) =>
       Object.values(shares).includes(80)));
+  // 手動配分は自動配分の上限80%を超えて合計100%まで配分できる
+  const fullSlider = [...manualBox.querySelectorAll("[data-allocation-to]")]
+    .find((input) =>
+      input.closest(".allocation-line").textContent.includes("郡和子"));
+  fullSlider.value = "100";
+  fullSlider.dispatchEvent(new w.Event("input", { bubbles: true }));
+  fullSlider.dispatchEvent(new w.Event("change", { bubbles: true }));
+  const fullBox = d.querySelector(".allocation-row");
+  const savedFull = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("手動配分は合計100%まで配分でき一本化100%も可能（棄権0%）",
+    fullBox.textContent.includes("票の配分（手動）") &&
+    fullBox.textContent.includes("合計 100%") &&
+    fullBox.textContent.includes("棄権・白票 0%") &&
+    savedFull.version === 10 &&
+    Object.values(savedFull.voteAllocations).some((shares) =>
+      Object.values(shares).includes(100)));
   // 合計100%超は制限される
-  const manualSliders = [...manualBox.querySelectorAll("[data-allocation-to]")];
+  const manualSliders = [...fullBox.querySelectorAll("[data-allocation-to]")];
   const other = manualSliders.find((input) =>
     !input.closest(".allocation-line").textContent.includes("郡和子"));
   other.value = "50";
   other.dispatchEvent(new w.Event("input", { bubbles: true }));
   check("手動配分の合計100%超は制限され警告が出る",
-    Number(other.value) <= 20 &&
-    manualBox.textContent.includes("合計が100%を超えるため制限しました"),
+    Number(other.value) <= 0 &&
+    fullBox.textContent.includes("合計が100%を超えるため制限しました"),
     `(制限後 ${other.value}%)`);
   other.dispatchEvent(new w.Event("change", { bubbles: true }));
-  // 自動配分に戻す
+  // 自動配分に戻すと上限80%の自動配分に戻る
   d.querySelector("[data-allocation-auto]").click();
   const autoBox = d.querySelector(".allocation-row");
-  check("「自動配分に戻す」で自動配分に戻る",
+  check("「自動配分に戻す」で上限80%の自動配分に戻る",
     autoBox.textContent.includes("票の配分（自動）") &&
+    autoBox.textContent.includes("合計 80.0%") &&
+    autoBox.textContent.includes("棄権・白票 20.0%") &&
     !autoBox.querySelector("[data-allocation-auto]"));
   w.close();
 }

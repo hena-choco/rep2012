@@ -128,10 +128,15 @@ check("区分不明の無所属はグループ値（初期値70%→2倍で1.3）
 
 // ---- 3. 無変更で史実再現（固定票・座標を変えても支持率無変更なら不変） ----
 const base = engine.simulate(data, {});
-check("無変更: 総480・自民294・民主57・維新54・公明31・共産8",
-  total(base) === 480 && base.tally.ldp.total === 294 &&
-  base.tally.dpj.total === 57 && base.tally.ishin.total === 54 &&
-  base.tally.komei.total === 31 && base.tally.jcp.total === 8);
+check("無変更: 史実議席を完全再現（総480・自民294（小237・比57）・民主57・維新54・公明31・みんな18・未来9・共産8・社民2・大地1・国民新1・無所属5）",
+  total(base) === 480 &&
+  base.tally.ldp.smd === 237 && base.tally.ldp.pr === 57 &&
+  base.tally.ldp.total === 294 && base.tally.dpj.total === 57 &&
+  base.tally.ishin.total === 54 && base.tally.komei.total === 31 &&
+  base.tally.your.total === 18 && base.tally.mirai.total === 9 &&
+  base.tally.jcp.total === 8 && base.tally.sdp.total === 2 &&
+  base.tally.daichi.total === 1 && base.tally.pnp.total === 1 &&
+  base.tally.ind.total === 5);
 {
   const allZero = {}, allFull = {};
   for (const g of engine.DISPLAY_GROUPS) { allZero[g.id] = 0; allFull[g.id] = 100; }
@@ -330,9 +335,11 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
     rec.allied && near(rec.rate, Math.min(85, noRec.rate + 15), 1e-9));
 }
 
-// ---- 6. 自動配分（正規化・近さ・棄権分） ----
+// ---- 6. 自動配分（上限80%・近さ・棄権分） ----
 {
-  // 重み合計が100%超なら比例縮小して合計100%（棄権0%）
+  check("自動配分の上限は80%",
+    engine.AUTO_VOTE_ALLOCATION_CAP === 80);
+  // 重み合計が80%超なら比例縮小して合計80%（棄権20%）
   const many = engine.autoVoteAllocation({
     fromParty: "mirai",
     recipients: [
@@ -340,25 +347,50 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       { id: "c", party: "dpj" }, { id: "d", party: "ldp" }
     ]
   });
-  check("自動配分: 重み合計100%超は比例縮小して合計100%・棄権0%",
-    many.normalized && many.totalWeight > 100 &&
-    near(many.totalShare, 100, 1e-9) && near(many.abstentionShare, 0, 1e-9) &&
+  check("自動配分: 重み合計80%超は比例縮小して合計80%・棄権20%",
+    many.normalized && many.totalWeight > 80 &&
+    near(many.totalShare, 80, 1e-9) && near(many.abstentionShare, 20, 1e-9) &&
     many.allocations.every((x) =>
-      near(x.share, x.weight * 100 / many.totalWeight, 1e-9)),
+      near(x.share, x.weight * 80 / many.totalWeight, 1e-9)),
     `(重み合計${many.totalWeight.toFixed(1)}%)`);
-  // 重み合計が100%以下ならそのまま配分し、残りは棄権・白票
+  check("自動配分: 比例縮小しても配分比率は重みの比率のまま",
+    many.allocations.every((x) =>
+      near(x.share / many.totalShare, x.weight / many.totalWeight, 1e-12)) &&
+    near(many.allocations[0].share / many.allocations[3].share,
+      many.allocations[0].weight / many.allocations[3].weight, 1e-12));
+  // 重み合計が80%以下ならそのまま配分し、残りは棄権・白票
   const few = engine.autoVoteAllocation({
     fromParty: "ldp",
     recipients: [{ id: "a", party: "jcp" }, { id: "b", party: "sdp" }]
   });
-  check("自動配分: 重み合計100%以下はそのまま・残りは棄権",
-    !few.normalized && few.totalWeight <= 100 &&
+  check("自動配分: 重み合計80%以下はそのまま・残りは棄権",
+    !few.normalized && few.totalWeight <= 80 &&
     near(few.totalShare, few.totalWeight, 1e-9) &&
     near(few.abstentionShare, 100 - few.totalWeight, 1e-9) &&
     few.allocations.every((x) => near(x.share, x.weight, 1e-9)),
     `(合計${few.totalShare.toFixed(1)}%・棄権${few.abstentionShare.toFixed(1)}%)`);
-  check("自動配分: 合計は常に100%以下",
-    [many, few].every((r) => r.totalShare <= 100 + 1e-9));
+  // 重み合計60%（無所属への一律30%×2人）なら配分合計60%・棄権40%
+  const sixty = engine.autoVoteAllocation({
+    fromParty: "dpj",
+    recipients: [{ id: "a", party: "ind" }, { id: "b", party: "ind" }]
+  });
+  check("自動配分: 重み合計60%なら配分は重みどおり合計60%・棄権40%",
+    !sixty.normalized && near(sixty.totalWeight, 60, 1e-9) &&
+    near(sixty.totalShare, 60, 1e-9) &&
+    near(sixty.abstentionShare, 40, 1e-9) &&
+    sixty.allocations.every((x) => near(x.share, 30, 1e-9)));
+  // 同政党内90%の重み1人だけでも上限80%に縮小される
+  const sameParty = engine.autoVoteAllocation({
+    fromParty: "dpj",
+    recipients: [{ id: "a", party: "dpj" }]
+  });
+  check("自動配分: 同政党内90%の重みでも合計80%・棄権20%",
+    sameParty.normalized && near(sameParty.allocations[0].weight, 90, 1e-9) &&
+    near(sameParty.totalShare, 80, 1e-9) &&
+    near(sameParty.abstentionShare, 20, 1e-9));
+  check("自動配分: 合計は常に80%以下・棄権は常に20%以上",
+    [many, few, sixty, sameParty].every((r) =>
+      r.totalShare <= 80 + 1e-9 && r.abstentionShare >= 20 - 1e-9));
   // 近い政党ほど配分が多い（未来→共産・社民 > 民主 > 自民）
   const shareOf = (r, id) => r.allocations.find((x) => x.toId === id).share;
   check("自動配分: 近い政党ほど配分が多い（未来→共産・社民>民主>自民）",
@@ -381,10 +413,11 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   const remaining = district.candidates.filter((c) => c.id !== from.id);
   const auto = engine.simulate(data, { withdrawn: { [from.id]: true } });
   const summary = auto.allocationResults[from.id];
-  check("撤退: 設定なしでも残存候補全員へ自動配分される",
+  check("撤退: 設定なしでも残存候補全員へ自動配分される（合計80%以下・棄権20%以上）",
     summary && !summary.manual &&
     summary.allocations.length === remaining.length &&
-    summary.totalShare <= 100 + 1e-9 &&
+    summary.totalShare <= 80 + 1e-9 &&
+    summary.abstentionShare >= 20 - 1e-9 &&
     near(summary.totalShare + summary.abstentionShare, 100, 1e-9),
     `(合計${summary.totalShare.toFixed(1)}%・棄権${summary.abstentionShare.toFixed(1)}%)`);
   check("撤退: 各残存候補に予測得票×配分%が上乗せされる",
@@ -412,14 +445,33 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   const ma = miraiResult.allocationResults[mirai.id];
   const byParty = {};
   for (const a of ma.allocations) byParty[a.toParty] = a.share;
-  check("代表例: 未来候補撤退時は共産・社民への配分が民主・自民より多い",
+  check("代表例: 未来候補撤退時は共産・社民への配分が民主・自民より多い（合計80%・棄権20%）",
     byParty.jcp > byParty.dpj && byParty.sdp > byParty.dpj &&
-    byParty.dpj > byParty.ldp && near(ma.totalShare, 100, 1e-9),
+    byParty.dpj > byParty.ldp && near(ma.totalShare, 80, 1e-9) &&
+    near(ma.abstentionShare, 20, 1e-9),
     `(${miraiDistrict.districtName} ${mirai.name}: ` +
     ma.allocations.map((a) => {
       const c = miraiDistrict.candidates.find((x) => x.id === a.toId);
       return `${c.name}(${a.toParty})${a.share.toFixed(1)}%`;
     }).join("・") + `／棄権${ma.abstentionShare.toFixed(1)}%)`);
+  // 代表例（固定）: 宮城第1区で横田匡人（日本未来の党）が撤退
+  const miyagi = data.constituencies.find((d) => d.districtName === "宮城第1区");
+  const yokota = miyagi.candidates.find((c) => c.name === "横田匡人");
+  const yokotaResult = engine.simulate(data, {
+    withdrawn: { [yokota.id]: true }
+  });
+  const ya = yokotaResult.allocationResults[yokota.id];
+  const yByParty = {};
+  for (const a of ya.allocations) yByParty[a.toParty] = a.share;
+  check("代表例: 宮城第1区・横田匡人撤退時の配分内訳（上限80%）",
+    yokota.party === "mirai" && !ya.manual && ya.normalized &&
+    near(yByParty.jcp, 24.4, 0.05) && near(yByParty.sdp, 24.4, 0.05) &&
+    near(yByParty.dpj, 18.1, 0.05) && near(yByParty.your, 6.9, 0.05) &&
+    near(yByParty.ldp, 6.2, 0.05) &&
+    near(ya.totalShare, 80, 1e-9) && near(ya.abstentionShare, 20, 1e-9),
+    `(共産${yByParty.jcp.toFixed(1)}%・社民${yByParty.sdp.toFixed(1)}%・` +
+    `民主${yByParty.dpj.toFixed(1)}%・みんな${yByParty.your.toFixed(1)}%・` +
+    `自民${yByParty.ldp.toFixed(1)}%／棄権${ya.abstentionShare.toFixed(1)}%)`);
 }
 
 // ---- 8. 手動配分（一本化・合計制限・座標変更で不変） ----
@@ -442,6 +494,28 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       base.candResult[third.id].share, 1e-9) &&
     unified.allocationResults[from.id].manual &&
     near(unified.allocationResults[from.id].abstentionShare, 50, 1e-9));
+  // 手動配分には自動配分の上限80%は適用されず、合計100%まで配分できる
+  const manualFull = engine.simulate(data, {
+    withdrawn: { [from.id]: true },
+    voteAllocations: { [from.id]: { [to.id]: 100 } }
+  });
+  check("手動配分: 合計100%まで配分でき、一本化100%も可能（棄権0%）",
+    manualFull.allocationResults[from.id].manual &&
+    near(manualFull.allocationResults[from.id].totalShare, 100, 1e-9) &&
+    near(manualFull.allocationResults[from.id].abstentionShare, 0, 1e-9) &&
+    near(manualFull.candResult[to.id].share,
+      baseToShare + manualFull.withdrawnShares[from.id], 1e-9) &&
+    near(manualFull.candResult[third.id].share,
+      base.candResult[third.id].share, 1e-9));
+  const manualSplitFull = engine.resolveVoteAllocation({
+    fromParty: "dpj",
+    recipients: [{ id: to.id, party: "ldp" }, { id: third.id, party: "jcp" }],
+    manualShares: { [to.id]: 60, [third.id]: 40 }
+  });
+  check("手動配分: 複数配分先でも合計100%まで配分できる",
+    manualSplitFull.manual && !manualSplitFull.normalized &&
+    near(manualSplitFull.totalShare, 100, 1e-9) &&
+    near(manualSplitFull.abstentionShare, 0, 1e-9));
   // 全て0（空の手動配分）は全て棄権
   const allAbstain = engine.simulate(data, {
     withdrawn: { [from.id]: true },
@@ -510,17 +584,18 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
   const from = district.candidates.find((c) => c.party === "dpj");
   const to = district.candidates.find((c) => c.party === "ldp");
   const third = district.candidates.find((c) => c.party === "jcp");
-  // 自動配分: 残存候補で再計算（再正規化）され、残りの配分が増える
+  // 自動配分: 残存候補で再計算（上限80%適用）され、残りの配分が増える
   const before = engine.simulate(data, { withdrawn: { [from.id]: true } });
   const after = engine.simulate(data, {
     withdrawn: { [from.id]: true, [third.id]: true }
   });
   const shareTo = (r) => r.allocationResults[from.id].allocations
     .find((a) => a.toId === to.id).share;
-  check("自動配分: 配分先が不出馬になると残存候補で再正規化される",
+  check("自動配分: 配分先が不出馬になると残存候補で再計算される（上限80%・棄権20%以上）",
     after.allocationResults[from.id].allocations
       .every((a) => a.toId !== third.id) &&
-    after.allocationResults[from.id].totalShare <= 100 + 1e-9 &&
+    after.allocationResults[from.id].totalShare <= 80 + 1e-9 &&
+    after.allocationResults[from.id].abstentionShare >= 20 - 1e-9 &&
     shareTo(after) > shareTo(before),
     `(自民への配分 ${shareTo(before).toFixed(1)}%→${shareTo(after).toFixed(1)}%)`);
   // 手動配分: 再正規化せず、不出馬になった配分先の分は棄権
@@ -569,10 +644,11 @@ check("無変更: 総480・自民294・民主57・維新54・公明31・共産8"
       .find((x) => x.toId === to.id);
     return sum + (a ? multiAuto.withdrawnShares[id] * a.share / 100 : 0);
   }, 0);
-  check("複数撤退: 自動配分もそれぞれ独立に配分して合算される",
+  check("複数撤退: 自動配分もそれぞれ独立に配分して合算される（各合計80%以下）",
     near(multiAuto.candResult[to.id].transferredIn, expectedIn, 1e-9) &&
     [from.id, third.id].every((id) =>
-      multiAuto.allocationResults[id].totalShare <= 100 + 1e-9));
+      multiAuto.allocationResults[id].totalShare <= 80 + 1e-9 &&
+      multiAuto.allocationResults[id].abstentionShare >= 20 - 1e-9));
 }
 
 // ---- 11. 一本化で当選者が変わる例 ----
