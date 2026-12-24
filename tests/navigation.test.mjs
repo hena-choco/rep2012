@@ -63,8 +63,8 @@ check("開票終了後に結果表示へつなげる（自動遷移＋最終結�
   app.includes("countingAutoTimer") && app.includes('setCountingView("results")'));
 check("組閣段は首班指名の結果から開く（unlockFormation）",
   app.includes("function unlockFormation") && app.includes("formationUnlocked"));
-check("設定はversion 11（思想座標4軸・票の自動配分・手動配分、旧譲渡設定は移行）",
-  app.includes("version: 11") && app.includes("sanitizeIdeologyCoords") &&
+check("設定はversion 12（思想座標4軸・票の自動配分・首班指名の参院議員指名、旧設定は移行）",
+  app.includes("version: 12") && app.includes("sanitizeIdeologyCoords") &&
   html.includes("4軸座標") &&
   app.includes("settingsVersion < 9") &&
   app.includes("voteAllocations") &&
@@ -90,7 +90,7 @@ check("組閣は自動提案の初期配置＋根拠表示＋空欄／再適用�
   app.includes("basisLabel"));
 // 議員ピッカーは該当者全員を表示する（先頭200人の上限があると氏名順の
 // 後半の議員が検索なしでは選択できず、他党候補を選べないように見える）。
-// 絞り込み初期値は全政党・全会派、首班指名・決選とも当選議員全員がプール。
+// 絞り込み初期値は全政党・全会派、首班指名・決選とも衆院当選議員＋参院議員全員がプール。
 check("議員ピッカーに表示上限がなく、絞り込み初期値は全政党・全会派",
   !app.includes("rows.slice(0, 200)") &&
   !app.includes("先頭200人を表示") &&
@@ -99,8 +99,9 @@ check("議員ピッカーに表示上限がなく、絞り込み初期値は全�
   app.includes('document.getElementById("picker-caucus").value = "";') &&
   html.includes('<option value="">全政党</option>') &&
   html.includes('<option value="">全会派</option>'));
-check("首班指名・決選投票のピッカーは当選議員全員（elected）をプールにする",
-  (app.match(/pool: elected,/g) || []).length === 2 &&
+check("首班指名・決選投票のピッカーは衆院当選議員＋参院議員全員（nominees）をプールにする",
+  (app.match(/pool: nominees,/g) || []).length === 2 &&
+  app.includes("function nomineeMembers(result)") &&
   app.includes("data-pick-pm-vote") && app.includes("data-pick-pm-runoff"));
 check("思想座標スライダーは4軸分を描画する（IDEOLOGY_AXES駆動）",
   app.includes("engine.IDEOLOGY_AXES.forEach") &&

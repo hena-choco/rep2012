@@ -234,9 +234,10 @@ for (const m of data.senateMembers) {
   const gid = MEMBER_GROUP[m.party];
   if (gid) senateTally[gid]++;
 }
-const votes = { ldp: "安倍晋三", dpj: "野田佳彦", ishin: "石原慎太郎",
-  komei: "山口那津男", your: "渡辺喜美", mirai: "小沢一郎", jcp: "志位和夫",
-  sdp: "吉田忠智", daichi: "鈴木宗男", pnp: "野間健", ind: "鳩山邦夫" };
+const votes = { ldp: "安倍晋三", dpj: "海江田万里", ishin: "石原慎太郎",
+  komei: "山口那津男", your: "渡辺喜美", mirai: "森裕子", jcp: "志位和夫",
+  sdp: "福島瑞穂", daichi: "石川知裕", pnp: "自見庄三郎", shoha: "藤井孝男",
+  ind: "中村喜四郎" };
 const pm = engine.pmElection(houseTally, senateTally, votes, {});
 check("首班指名: 安倍晋三が衆議院で過半数（294票）",
   pm.winner === "安倍晋三" && pm.house.round1["安倍晋三"] === 294 &&

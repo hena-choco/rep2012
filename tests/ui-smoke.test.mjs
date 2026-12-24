@@ -162,8 +162,8 @@ const tab = (w, name) =>
     dpjEnergy === "0" && miraiEnergy === "5",
     `(民主${dpjEnergy}・未来${miraiEnergy})`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("保存し直すと version 11・4軸座標になる（民主[2,-1,1,0]・未来[4,-4,3,5]）",
-    saved.version === 11 &&
+  check("保存し直すと version 12・4軸座標になる（民主[2,-1,1,0]・未来[4,-4,3,5]）",
+    saved.version === 12 &&
     JSON.stringify(saved.ideologyCoords.dpj) === "[2,-1,1,0]" &&
     JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
   w.close();
@@ -178,8 +178,8 @@ const tab = (w, name) =>
   };
   const w = load("http://localhost/", legacy);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("旧設定（5要素）は2番目の要素を除いて version 11・4軸で保存し直される",
-    saved.version === 11 &&
+  check("旧設定（5要素）は2番目の要素を除いて version 12・4軸で保存し直される",
+    saved.version === 12 &&
     JSON.stringify(saved.ideologyCoords.dpj) === "[3,-2,2,4]" &&
     JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
   check("旧設定読み込みで手動配分は変更されない",
@@ -255,8 +255,8 @@ const tab = (w, name) =>
     !!manualBox.querySelector("[data-allocation-auto]"),
     `(${manualBox.textContent.replace(/\s+/g, " ").slice(0, 120)}…)`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("手動配分が version 11 設定に保存される",
-    saved.version === 11 &&
+  check("手動配分が version 12 設定に保存される",
+    saved.version === 12 &&
     Object.values(saved.voteAllocations).some((shares) =>
       Object.values(shares).includes(80)));
   // 手動配分は自動配分の上限80%を超えて合計100%まで配分できる
@@ -272,7 +272,7 @@ const tab = (w, name) =>
     fullBox.textContent.includes("票の配分（手動）") &&
     fullBox.textContent.includes("合計 100%") &&
     fullBox.textContent.includes("棄権・白票 0%") &&
-    savedFull.version === 11 &&
+    savedFull.version === 12 &&
     Object.values(savedFull.voteAllocations).some((shares) =>
       Object.values(shares).includes(100)));
   // 合計100%超は制限される
@@ -316,8 +316,8 @@ const tab = (w, name) =>
   };
   const w = load("http://localhost/", legacy);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("旧設定の譲渡指定は一本化配分として移行し version 11 で保存される",
-    saved.version === 11 && !("voteTransfers" in saved) &&
+  check("旧設定の譲渡指定は一本化配分として移行し version 12 で保存される",
+    saved.version === 12 && !("voteTransfers" in saved) &&
     saved.voteAllocations[from.id][to.id] === 50 &&
     Object.keys(saved.voteAllocations[from.id]).length === 1);
   tab(w, "candidates");
@@ -363,14 +363,14 @@ const tab = (w, name) =>
   tab(w, "pm");
   check("首班指名デフォルトは安倍晋三325票（自民294＋公明31）",
     d.querySelector("#pm-vote").textContent.includes("安倍晋三 325票"));
-  // 民主党の投票先ピッカー: 全政党・全会派が初期値で当選議員480人全員を表示
+  // 民主党の投票先ピッカー: 全政党・全会派が初期値で衆院当選議員480＋参院242＝722人全員を表示
   d.querySelector('[data-pick-pm-vote="dpj"]').click();
   const buttons = pickerButtons(d);
   const nodaIndex = buttons.findIndex(
     (b) => b.dataset.pickerSelect === "野田佳彦");
-  check("首班指名ピッカーは当選議員480人全員を表示（200人超・上限なし）",
-    buttons.length === 480 &&
-    d.querySelector("#picker-note").textContent.includes("該当 480人（全員表示）") &&
+  check("首班指名ピッカーは衆院当選議員＋参院議員722人全員を表示（200人超・上限なし）",
+    buttons.length === 722 &&
+    d.querySelector("#picker-note").textContent.includes("該当 722人（全員表示）") &&
     nodaIndex >= 200,
     `(${buttons.length}人, 野田佳彦は${nodaIndex + 1}番目)`);
   check("ピッカー絞り込み初期値は全政党・全会派（任意に絞り込める）",
@@ -384,8 +384,8 @@ const tab = (w, name) =>
     d.querySelector("#pm-vote").textContent.includes("安倍晋三 382票"));
   // 自民党の投票先ピッカーでも全員表示され、他党候補を選べる
   d.querySelector('[data-pick-pm-vote="ldp"]').click();
-  check("自民党ピッカーも480人全員を表示し、海江田万里を指名できる",
-    pickerButtons(d).length === 480 && pickByName(d, "海江田万里") &&
+  check("自民党ピッカーも722人全員を表示し、海江田万里を指名できる",
+    pickerButtons(d).length === 722 && pickByName(d, "海江田万里") &&
     d.querySelector("#pm-vote").textContent.includes("海江田万里 294票") &&
     d.querySelector("#pm-vote").textContent.includes("首班指名の勝者: 海江田万里"));
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
@@ -436,8 +436,8 @@ const tab = (w, name) =>
     !!d4.querySelector('[data-pick-pm-runoff="dpj"]') &&
     d4.querySelector("#pm-vote").textContent.includes("決選投票"));
   d4.querySelector('[data-pick-pm-runoff="dpj"]').click();
-  check("決選投票ピッカーも当選議員480人全員を表示（全政党・全会派が初期値）",
-    pickerButtons(d4).length === 480 &&
+  check("決選投票ピッカーも衆院当選議員＋参院議員722人全員を表示（全政党・全会派が初期値）",
+    pickerButtons(d4).length === 722 &&
     d4.querySelector("#picker-party").value === "" &&
     d4.querySelector("#picker-caucus").value === "",
     `(${pickerButtons(d4).length}人)`);
@@ -449,6 +449,115 @@ const tab = (w, name) =>
     saved4.pmRunoffVotes.dpj === "安倍晋三",
     `(${JSON.stringify(saved4.pmRunoffVotes)})`);
   w4.close();
+}
+
+// ---- 首班指名の参議院議員指名（山口那津男など）・デフォルト・設定移行 ----
+{
+  const pickerButtons = (d) =>
+    [...d.querySelectorAll("#picker-list [data-picker-select]")];
+  const pickByName = (d, name) => {
+    const b = pickerButtons(d).find((x) => x.dataset.pickerSelect === name);
+    if (b) b.click();
+    return !!b;
+  };
+
+  const w = load("http://localhost/");
+  const d = w.document;
+  tab(w, "pm");
+  const pmText = d.querySelector("#pm-vote").textContent;
+  check("デフォルト投票先は史実の首班指名候補（安倍325・海江田57・森9・福島2・自見1）",
+    pmText.includes("安倍晋三 325票") && pmText.includes("海江田万里 57票") &&
+    pmText.includes("石原慎太郎 54票") && pmText.includes("渡辺喜美 18票") &&
+    pmText.includes("森裕子 9票") && pmText.includes("志位和夫 8票") &&
+    pmText.includes("福島瑞穂 2票") && pmText.includes("自見庄三郎 1票") &&
+    pmText.includes("石川知裕 1票") && pmText.includes("中村喜四郎 5票"));
+  check("参院デフォルトは安倍101票・海江田87票で決選（過半数122票）",
+    pmText.includes("参議院 第1回投票") && pmText.includes("安倍晋三 101票") &&
+    pmText.includes("海江田万里 87票") && pmText.includes("藤井孝男 5票"));
+  // 公明党が自党党首・山口那津男（参院議員）を指名できる
+  d.querySelector('[data-pick-pm-vote="komei"]').click();
+  check("公明党ピッカーに参院議員・山口那津男が含まれる（722人全員表示）",
+    pickerButtons(d).length === 722 &&
+    pickerButtons(d).some((b) => b.dataset.pickerSelect === "山口那津男"));
+  check("公明党が山口那津男を指名できる（山口31票・安倍294票）",
+    pickByName(d, "山口那津男") &&
+    d.querySelector("#pm-vote").textContent.includes("山口那津男 31票") &&
+    d.querySelector("#pm-vote").textContent.includes("安倍晋三 294票"));
+  // 他党（民主党）も山口那津男を指名できる
+  d.querySelector('[data-pick-pm-vote="dpj"]').click();
+  check("民主党も山口那津男を指名できる（31＋57＝88票）",
+    pickByName(d, "山口那津男") &&
+    d.querySelector("#pm-vote").textContent.includes("山口那津男 88票"));
+  const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("参院議員への投票先が設定に保存される（version 12）",
+    saved.version === 12 && saved.pmVotes.komei === "山口那津男" &&
+    saved.pmVotes.dpj === "山口那津男",
+    `(${JSON.stringify(saved.pmVotes)})`);
+  w.close();
+
+  const w2 = load("http://localhost/", saved);
+  tab(w2, "pm");
+  check("設定読み込み後も参院議員への投票先を保持（山口那津男88票）",
+    w2.document.querySelector("#pm-vote").textContent
+      .includes("山口那津男 88票"));
+  w2.close();
+
+  // 決選投票でも参院議員を指名できる
+  const w3 = load("http://localhost/", {
+    version: 12, support: { ldp: 12.35 }, pmVotes: { komei: "山口那津男" }
+  });
+  const d3 = w3.document;
+  tab(w3, "pm");
+  d3.querySelector('[data-pick-pm-runoff="dpj"]').click();
+  check("決選投票ピッカーでも山口那津男を指名できる（722人全員表示）",
+    pickerButtons(d3).length === 722 && pickByName(d3, "山口那津男"));
+  const saved3 = JSON.parse(w3.localStorage.getItem("rep2012-settings-v2"));
+  check("決選投票の参院議員指名が設定に保存される",
+    saved3.pmRunoffVotes.dpj === "山口那津男",
+    `(${JSON.stringify(saved3.pmRunoffVotes)})`);
+  w3.close();
+
+  // 勝者が組閣母体外の参院議員（自民＋民主が山口那津男を指名）でも
+  // 首相ポストに山口那津男が置かれる
+  const w4 = load("http://localhost/", {
+    version: 12, pmVotes: { ldp: "山口那津男", dpj: "山口那津男" }
+  });
+  const d4 = w4.document;
+  tab(w4, "pm");
+  check("参院議員・山口那津男が首班指名の勝者になる（351票）",
+    d4.querySelector("#pm-vote").textContent
+      .includes("首班指名の勝者: 山口那津男"));
+  d4.querySelector("#go-formation").click();
+  const pmRow = [...d4.querySelectorAll("#cabinet-posts table tr")]
+    .find((tr) => tr.textContent.includes("内閣総理大臣"));
+  check("組閣母体外の参院議員でも首相ポストに置かれる",
+    !!pmRow && pmRow.textContent.includes("山口那津男") &&
+    pmRow.textContent.includes("首班指名の勝者"),
+    `(${pmRow ? pmRow.textContent.trim() : "首相行なし"})`);
+  w4.close();
+
+  // 旧設定（version 11）の旧デフォルト投票先は新デフォルトへ移行し、
+  // 手動選択（自民→海江田万里）は保持される
+  const w5 = load("http://localhost/", {
+    version: 11,
+    pmVotes: { dpj: "野田佳彦", mirai: "小沢一郎", sdp: "照屋寛徳",
+               pnp: "野間健", ldp: "海江田万里" }
+  });
+  tab(w5, "pm");
+  const saved5 = JSON.parse(w5.localStorage.getItem("rep2012-settings-v2"));
+  const pmText5 = w5.document.querySelector("#pm-vote").textContent;
+  check("旧設定の旧デフォルトは新デフォルトへ移行（海江田・森・福島・自見）",
+    saved5.version === 12 &&
+    !Object.values(saved5.pmVotes).includes("野田佳彦") &&
+    !Object.values(saved5.pmVotes).includes("小沢一郎") &&
+    pmText5.includes("森裕子 9票") && pmText5.includes("福島瑞穂 2票") &&
+    pmText5.includes("自見庄三郎 1票"),
+    `(${JSON.stringify(saved5.pmVotes)})`);
+  check("旧設定の手動選択は保持される（自民→海江田万里）",
+    saved5.pmVotes.ldp === "海江田万里" &&
+    w5.document.querySelector("#pm-vote").textContent
+      .includes("海江田万里 351票"));
+  w5.close();
 }
 
 console.log(ok ? "\n画面スモーク検証: 全項目OK" : "\n画面スモーク検証: NGあり");
