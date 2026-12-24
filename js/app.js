@@ -59,7 +59,7 @@
                                                // 諸派の党派コード -> 固定票割合%
     indFixedVoteShares: {}, // 小選挙区の無所属候補 candidateId -> 固定票割合%
                             // （上書きのみ。指定なしは新・前・元等の区分の初期値）
-    ideologyCoords: defaultIdeologyCoords(),   // groupId -> 思想座標[5軸]（暫定評価）
+    ideologyCoords: defaultIdeologyCoords(),   // groupId -> 思想座標[4軸]（暫定評価）
     voteAllocations: {}, // 不出馬candidateId -> {配分先candidateId: %}
                          // （票の手動配分のみ。指定のない不出馬候補は
                          // 残存候補全員へ思想座標の近さで自動配分される。
@@ -121,8 +121,8 @@
       //   政党は新初期値へ移行し、手動で変えた値は保持する。諸派・
       //   無所属のグループ値を手動で変えていた場合は、その値を
       //   党派別・候補者別の上書きとして引き継ぐ。
-      // version 8: 思想座標を5軸化（エネルギー軸を追加）。旧設定
-      //   （version 7以前）の4軸座標は、エネルギー軸に初期値を補って
+      // version 8: 思想座標にエネルギー軸を追加。旧設定
+      //   （version 7以前）の座標は、エネルギー軸に初期値を補って
       //   読み込む（sanitizeIdeologyCoords）。
       // version 9: 組閣のデフォルト配置（解散前内閣の引き継ぎ＋専門
       //   タグによる自動提案、根拠 basis/basisLabel 付き）。旧設定
@@ -135,9 +135,14 @@
       //   voteTransfers（譲渡先・移転率）は、その相手への一本化配分
       //   （手動配分）として読み込み時に移行する。
       //   自動配分の合計上限80%（手動配分は合計100%まで）は保存形式に
-      //   影響しないため、versionは10のまま据え置く。保存済みの手動配分・
-      //   移行済み一本化配分は変更しない。
-      version: 10, support: state.support,
+      //   影響しないため、その時点ではversionを据え置いた。保存済みの
+      //   手動配分・移行済み一本化配分は変更しない。
+      // version 11: 思想座標から旧2番目軸を削除し4軸化
+      //   （経済・安全保障・価値観・エネルギー）。旧設定の座標は
+      //   2番目の要素を除いて読み込み、エネルギー軸追加前
+      //   （version 7以前）の座標はエネルギー軸に初期値を補う
+      //   （sanitizeIdeologyCoords）。手動配分は変更しない。
+      version: 11, support: state.support,
       fixedVoteShares: state.fixedVoteShares,
       shohaFixedVoteShares: state.shohaFixedVoteShares,
       indFixedVoteShares: state.indFixedVoteShares,
@@ -189,19 +194,14 @@
     ldp: 55, dpj: 45, ishin: 25, komei: 70, your: 30, mirai: 30,
     jcp: 70, sdp: 60, daichi: 65, pnp: 55, shoha: 50, ind: 70
   };
-  // 思想座標の検証・補完。初期値（5軸）を基準に上書きするため、
-  // 旧設定の4軸配列はエネルギー軸に初期値が補われる。
-  function sanitizeIdeologyCoords(c) {
-    var o = defaultIdeologyCoords();
-    if (c && typeof c === "object") Object.keys(o).forEach(function (g) {
-      if (Array.isArray(c[g])) {
-        o[g] = o[g].map(function (v, i) {
-          return typeof c[g][i] === "number" && isFinite(c[g][i])
-            ? Math.min(5, Math.max(-5, c[g][i])) : v;
-        });
-      }
-    });
-    return o;
+  // 思想座標の検証・補完と旧形式からの移行。現行形式は4軸
+  // （経済・安全保障・価値観・エネルギー）。旧設定の5要素配列は
+  // 2番目の要素を除き、エネルギー軸追加前（version 7以前）の
+  // 4要素配列は2番目の要素を除いてエネルギー軸に初期値を補う。
+  // 現行形式も4要素のため、判別には設定バージョンを使う。
+  function sanitizeIdeologyCoords(c, settingsVersion) {
+    return engine.migrateIdeologyCoords(
+      c && typeof c === "object" ? c : {}, settingsVersion);
   }
   // 票の手動配分の検証・補完。旧設定の voteTransfers（譲る相手を
   // 1人選ぶ方式）しかない場合は、その相手への一本化配分として移行
@@ -299,7 +299,11 @@
           });
       }
     }
-    state.ideologyCoords = sanitizeIdeologyCoords(c.ideologyCoords);
+    // バージョン不明の設定は現行形式とみなす（5要素なら旧形式として
+    // 変換される）。エネルギー軸追加前の形式は version 7以前と明記
+    // された設定でのみ判別する。
+    state.ideologyCoords = sanitizeIdeologyCoords(c.ideologyCoords,
+      typeof c.version === "number" ? c.version : undefined);
     state.withdrawn = c.withdrawn || {};
     state.placement = c.placement || {};
     state.partyOverrides = c.partyOverrides || {};
@@ -623,7 +627,7 @@
           party.name + "の固定票割合"));
       });
     }
-    // 思想座標5軸（公約に基づく暫定評価）。無所属・諸派は座標なし。
+    // 思想座標4軸（公約に基づく暫定評価）。無所属・諸派は座標なし。
     var ideologyWrap = document.getElementById("ideology-sliders");
     if (ideologyWrap) {
       ideologyWrap.innerHTML = "";

@@ -21,8 +21,8 @@
  * 票の配分（候補者調整で不出馬にした候補者から、同じ選挙区の残りの
  *   候補者全員へイデオロギー別に自動配分する）:
  *   各残存候補への重みは従来の移転率式で求める。政党ごとの思想座標
- *   （5軸・各-5〜+5。公約に基づく暫定評価であり利用者が変更できる）の
- *   距離から、重み = 5 + 70 × exp(-(距離÷5)²)（%）、距離は5軸差のRMS。
+ *   （4軸・各-5〜+5。公約に基づく暫定評価であり利用者が変更できる）の
+ *   距離から、重み = 5 + 70 × exp(-(距離÷5)²)（%）、距離は4軸差のRMS。
  *   連立・推薦関係なら+15（上限85）、同政党内は90、
  *   無所属・諸派が関わる場合は一律30。
  *   自動配分は合計80%を上限とし、最低20%は棄権・白票扱いとする。
@@ -192,26 +192,25 @@
   }
 
   // ---- 思想座標と票の配分の重み ----
-  // 5軸（各-5〜+5）。座標初期値は各党の公約に基づく暫定評価であり、
+  // 4軸（各-5〜+5）。座標初期値は各党の公約に基づく暫定評価であり、
   // 実測値ではない。支持率・政策画面のスライダーで政党ごとに変更できる。
   // 無所属・諸派は座標なし（配分の重みは一律30%）。
   var IDEOLOGY_AXES = [
     { id: "economy", name: "経済", negative: "市場重視", positive: "再分配" },
-    { id: "state", name: "市場介入", negative: "民間主導", positive: "国家主導" },
     { id: "constitution", name: "安全保障", negative: "護憲", positive: "改憲" },
     { id: "society", name: "価値観", negative: "保守", positive: "リベラル" },
     { id: "energy", name: "エネルギー", negative: "原発推進", positive: "脱原発" }
   ];
-  // [経済, 市場介入, 安全保障, 価値観, エネルギー]
+  // [経済, 安全保障, 価値観, エネルギー]
   // エネルギー軸（-5=原発推進／+5=脱原発）は2012年当時の各党の
   // 原発政策に基づく暫定評価: 自民-3・民主0・維新+2・公明+2・
   // みんな+1・未来+5・共産+4・社民+5・新党大地0・国民新-2。
   var IDEOLOGY_COORDS_DEFAULT = {
-    ldp: [-1, 3, 5, -3, -3], dpj: [2, 1, -1, 1, 0],
-    ishin: [-2, -4, 4, -3, 2], komei: [2, 1, -1, 1, 2],
-    your: [-4, -5, 2, 0, 1], mirai: [4, 3, -4, 3, 5],
-    jcp: [5, 4, -5, 4, 4], sdp: [4, 3, -5, 5, 5],
-    daichi: [2, 4, -1, 0, 0], pnp: [2, 5, 2, -3, -2]
+    ldp: [-1, 5, -3, -3], dpj: [2, -1, 1, 0],
+    ishin: [-2, 4, -3, 2], komei: [2, -1, 1, 2],
+    your: [-4, 2, 0, 1], mirai: [4, -4, 3, 5],
+    jcp: [5, -5, 4, 4], sdp: [4, -5, 5, 5],
+    daichi: [2, -1, 0, 0], pnp: [2, 2, -3, -2]
   };
   // 2012年当時の連立・選挙協力・推薦関係（配分の重み+15の対象）。
   // 自民-公明（選挙協力・相互推薦）、民主-国民新（連立）、
@@ -226,15 +225,51 @@
     "みんな": "your", "みん": "your", "未来": "mirai", "共産": "jcp",
     "社民": "sdp", "大地": "daichi", "国民": "pnp", "改革": "shoha"
   };
-  // 座標（5要素）。旧設定の4軸配列が渡された場合は、不足する
-  // エネルギー軸に初期値を補う。座標のない区分（無所属・諸派）は null。
-  function ideologyCoords(groupId, overrides) {
+  // 旧形式の座標配列を現行の4軸配列へ変換する。
+  // - 5要素（version 8〜10）: 2番目の要素を除く
+  //   （[経済, 旧2番目軸, 安全保障, 価値観, エネルギー]
+  //     → [経済, 安全保障, 価値観, エネルギー]）。
+  // - version 7以前の4要素（エネルギー軸追加前）: 2番目の要素を除き、
+  //   エネルギー軸に初期値を補う
+  //   （[経済, 旧2番目軸, 安全保障, 価値観]
+  //     → [経済, 安全保障, 価値観, エネルギー初期値]）。
+  //   現行形式も4要素のため、この判別には設定バージョンが必要。
+  // - それ以外（現行形式・バージョン不明の4要素以下）はそのまま使う。
+  // 不足・不正な要素は初期値で補い、範囲は-5〜+5に収める。
+  // 座標のない区分（無所属・諸派）は null。
+  function normalizeIdeologyCoords(groupId, coords, settingsVersion) {
     var dflt = IDEOLOGY_COORDS_DEFAULT[groupId];
     if (!dflt) return null;
-    var o = overrides && overrides[groupId];
+    var o = Array.isArray(coords) ? coords : [];
+    var src;
+    if (o.length >= 5) {
+      src = [o[0], o[2], o[3], o[4]];
+    } else if (typeof settingsVersion === "number" && settingsVersion <= 7) {
+      src = [o[0], o[2], o[3], undefined];
+    } else {
+      src = o;
+    }
     return dflt.map(function (v, i) {
-      return clampNum(Array.isArray(o) ? o[i] : undefined, -5, 5, v);
+      return clampNum(src[i], -5, 5, v);
     });
+  }
+  // 設定全体の思想座標（{groupId: 座標配列}）を現行形式へ移行する。
+  // settingsVersion は保存された設定のバージョン（不明なら省略可。
+  // その場合、5要素は旧形式として変換し、4要素は現行形式とみなす）。
+  function migrateIdeologyCoords(coordsByGroup, settingsVersion) {
+    var o = {};
+    Object.keys(IDEOLOGY_COORDS_DEFAULT).forEach(function (g) {
+      o[g] = normalizeIdeologyCoords(g,
+        coordsByGroup && coordsByGroup[g], settingsVersion);
+    });
+    return o;
+  }
+  // 座標（4要素）。旧形式の5要素配列が渡された場合は2番目の要素を
+  // 除いて読む。エネルギー軸追加前の旧4要素配列は現行形式と区別
+  // できないため、設定読み込み時に migrateIdeologyCoords で
+  // バージョンを見て変換する。座標のない区分（無所属・諸派）は null。
+  function ideologyCoords(groupId, overrides) {
+    return normalizeIdeologyCoords(groupId, overrides && overrides[groupId]);
   }
   function recommendationGroups(profile) {
     if (!profile || !profile.recommendation) return [];
@@ -279,7 +314,7 @@
       var diff = fromCoords[i] - toCoords[i];
       sum += diff * diff;
     }
-    var distance = Math.sqrt(sum / IDEOLOGY_AXES.length); // 5軸差のRMS
+    var distance = Math.sqrt(sum / IDEOLOGY_AXES.length); // 4軸差のRMS
     var rate = 5 + 70 * Math.exp(-Math.pow(distance / 5, 2));
     var allied = typeof opts.allied === "boolean" ? opts.allied
       : isAlliedTransfer(fromGroup, toGroup, opts.fromProfile, opts.toProfile);
@@ -1038,7 +1073,7 @@
    *                                        // 候補者別上書き。指定のない
    *                                        // 候補は区分（現70/前60/元55/
    *                                        // 新40）の初期値を使う
-   *   ideologyCoords: {groupId: [5軸座標]}   // 省略時は初期値（暫定評価）
+   *   ideologyCoords: {groupId: [4軸座標]}   // 省略時は初期値（暫定評価）
    *   voteAllocations: {candidateId: {配分先candidateId: %}}
    *                                        // 不出馬候補の票の手動配分（上書き
    *                                        // のみ）。指定のない不出馬候補は
@@ -1477,6 +1512,8 @@
     IDEOLOGY_COORDS_DEFAULT: IDEOLOGY_COORDS_DEFAULT,
     TRANSFER_ALLIED_PAIRS: TRANSFER_ALLIED_PAIRS,
     ideologyCoords: ideologyCoords,
+    normalizeIdeologyCoords: normalizeIdeologyCoords,
+    migrateIdeologyCoords: migrateIdeologyCoords,
     isAlliedTransfer: isAlliedTransfer,
     autoTransferRate: autoTransferRate,
     AUTO_VOTE_ALLOCATION_CAP: AUTO_VOTE_ALLOCATION_CAP,

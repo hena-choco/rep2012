@@ -54,7 +54,7 @@ const tab = (w, name) =>
     check(`遷移: ${name}`, activeScreen(w) === name);
   }
 
-  // ---- 支持率・政策: 3セクションと5軸スライダー ----
+  // ---- 支持率・政策: 3セクションと4軸スライダー ----
   tab(w, "support");
   const d = w.document;
   check("支持率スライダーは12区分分",
@@ -63,22 +63,22 @@ const tab = (w, name) =>
     d.querySelectorAll("#fixed-vote-sliders .slider-row").length === 15,
     `(${d.querySelectorAll("#fixed-vote-sliders .slider-row").length}行)`);
   const boxes = d.querySelectorAll("#ideology-sliders .ideology-party");
-  check("思想座標は10政党×5軸スライダー（エネルギー軸含む）",
+  check("思想座標は10政党×4軸スライダー（エネルギー軸含む）",
     boxes.length === 10 &&
-    [...boxes].every((b) => b.querySelectorAll(".ideology-row").length === 5) &&
+    [...boxes].every((b) => b.querySelectorAll(".ideology-row").length === 4) &&
     d.querySelector("#ideology-sliders").textContent.includes("エネルギー") &&
     d.querySelector("#ideology-sliders").textContent.includes("原発推進") &&
     d.querySelector("#ideology-sliders").textContent.includes("脱原発"));
-  check("配分の重みの例が表示される（民主→未来 約53%）",
-    /民主党→日本未来の党への配分の重みは約53%/.test(
+  check("配分の重みの例が表示される（民主→未来 約51%）",
+    /民主党→日本未来の党への配分の重みは約51%/.test(
       d.querySelector("#transfer-example").textContent),
     `(${d.querySelector("#transfer-example").textContent.slice(0, 40)}…)`);
   // エネルギー軸スライダーを動かすと例の移転率が変わる
-  const energy = boxes[5].querySelectorAll("input[type=range]")[4]; // 日本未来の党
+  const energy = boxes[5].querySelectorAll("input[type=range]")[3]; // 日本未来の党
   energy.value = "0";
   energy.dispatchEvent(new w.Event("input", { bubbles: true }));
   check("エネルギー軸の調整で配分の重みの例が更新される",
-    !/約53%/.test(d.querySelector("#transfer-example").textContent),
+    !/約51%/.test(d.querySelector("#transfer-example").textContent),
     `(${d.querySelector("#transfer-example").textContent.slice(0, 40)}…)`);
 
   // ---- 開票: 速報／結果の切り替えと終了後の遷移 ----
@@ -147,7 +147,7 @@ const tab = (w, name) =>
   w3.close();
 }
 
-// ---- 旧設定（version 7・思想座標4軸）の読み込み ----
+// ---- 旧設定（version 7・エネルギー軸追加前の座標）の読み込み ----
 {
   const legacy = {
     version: 7,
@@ -156,15 +156,34 @@ const tab = (w, name) =>
   const w = load("http://localhost/", legacy);
   tab(w, "support");
   const boxes = w.document.querySelectorAll("#ideology-sliders .ideology-party");
-  const dpjEnergy = boxes[1].querySelectorAll("input[type=range]")[4].value;
-  const miraiEnergy = boxes[5].querySelectorAll("input[type=range]")[4].value;
-  check("旧4軸設定はエネルギー軸に初期値（民主0・未来+5）を補って読み込まれる",
+  const dpjEnergy = boxes[1].querySelectorAll("input[type=range]")[3].value;
+  const miraiEnergy = boxes[5].querySelectorAll("input[type=range]")[3].value;
+  check("旧設定（version 7以前）は2番目を除きエネルギー初期値（民主0・未来+5）を補う",
     dpjEnergy === "0" && miraiEnergy === "5",
     `(民主${dpjEnergy}・未来${miraiEnergy})`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("保存し直すと version 10・5軸座標になる",
-    saved.version === 10 && saved.ideologyCoords.mirai.length === 5 &&
-    saved.ideologyCoords.mirai[4] === 5);
+  check("保存し直すと version 11・4軸座標になる（民主[2,-1,1,0]・未来[4,-4,3,5]）",
+    saved.version === 11 &&
+    JSON.stringify(saved.ideologyCoords.dpj) === "[2,-1,1,0]" &&
+    JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
+  w.close();
+}
+
+// ---- 旧設定（version 10・5要素座標）の読み込み ----
+{
+  const legacy = {
+    version: 10,
+    ideologyCoords: { dpj: [3, 2, -2, 2, 4], mirai: [4, 3, -4, 3, 5] },
+    voteAllocations: { someFrom: { someTo: 42 } }
+  };
+  const w = load("http://localhost/", legacy);
+  const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
+  check("旧設定（5要素）は2番目の要素を除いて version 11・4軸で保存し直される",
+    saved.version === 11 &&
+    JSON.stringify(saved.ideologyCoords.dpj) === "[3,-2,2,4]" &&
+    JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
+  check("旧設定読み込みで手動配分は変更されない",
+    saved.voteAllocations.someFrom.someTo === 42);
   w.close();
 }
 
@@ -236,8 +255,8 @@ const tab = (w, name) =>
     !!manualBox.querySelector("[data-allocation-auto]"),
     `(${manualBox.textContent.replace(/\s+/g, " ").slice(0, 120)}…)`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("手動配分が version 10 設定に保存される",
-    saved.version === 10 &&
+  check("手動配分が version 11 設定に保存される",
+    saved.version === 11 &&
     Object.values(saved.voteAllocations).some((shares) =>
       Object.values(shares).includes(80)));
   // 手動配分は自動配分の上限80%を超えて合計100%まで配分できる
@@ -253,7 +272,7 @@ const tab = (w, name) =>
     fullBox.textContent.includes("票の配分（手動）") &&
     fullBox.textContent.includes("合計 100%") &&
     fullBox.textContent.includes("棄権・白票 0%") &&
-    savedFull.version === 10 &&
+    savedFull.version === 11 &&
     Object.values(savedFull.voteAllocations).some((shares) =>
       Object.values(shares).includes(100)));
   // 合計100%超は制限される
@@ -297,8 +316,8 @@ const tab = (w, name) =>
   };
   const w = load("http://localhost/", legacy);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("旧設定の譲渡指定は一本化配分として移行し version 10 で保存される",
-    saved.version === 10 && !("voteTransfers" in saved) &&
+  check("旧設定の譲渡指定は一本化配分として移行し version 11 で保存される",
+    saved.version === 11 && !("voteTransfers" in saved) &&
     saved.voteAllocations[from.id][to.id] === 50 &&
     Object.keys(saved.voteAllocations[from.id]).length === 1);
   tab(w, "candidates");
@@ -320,8 +339,8 @@ const tab = (w, name) =>
   const w2 = load("http://localhost/", legacyAuto);
   const saved2 = JSON.parse(w2.localStorage.getItem("rep2012-settings-v2"));
   const migrated = saved2.voteAllocations[from.id][to.id];
-  check("旧設定の自動計算譲渡は自動計算値（未来→民主 約53%）の一本化配分になる",
-    Math.abs(migrated - 53.5) < 1 &&
+  check("旧設定の自動計算譲渡は自動計算値（未来→民主 約51%）の一本化配分になる",
+    Math.abs(migrated - 51.0) < 1 &&
     Object.keys(saved2.voteAllocations[from.id]).length === 1,
     `(${migrated.toFixed(1)}%)`);
   w2.close();
