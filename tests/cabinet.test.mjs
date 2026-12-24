@@ -133,15 +133,19 @@ check("特性タグ: 岡田克也は閣僚経験・党役員経験・官僚出�
 check("特性タグ: 横路孝弘は地方首長経験（道知事）・弁護士",
   ["localChief", "lawyer"].every((t) => tagsOf("横路孝弘").includes(t)),
   engine.traitTagLabels(houseProfileByName["横路孝弘"]).join("・"));
-check("特性タグ: 郡司彰（参院）は副大臣経験・専門：農林水産で、閣僚経験ではない",
+// 史実内閣の参院閣僚は、参院略歴が入閣前の記載でも閣僚経験タグが付く
+// （郡司彰・羽田雄一郎・長浜博行・平野達男）。長浜博行の
+// 「党次の内閣環境相」自体は専門：環境の根拠にはしない。
+check("特性タグ: 史実内閣の参院閣僚4人に閣僚経験タグが付く",
+  ["郡司彰", "羽田雄一郎", "長浜博行", "平野達男"]
+    .every((n) => tagsOf(n).includes("minister") &&
+      engine.hasCabinetExperience(senateProfileByName[n]) === true) &&
   tagsOf("郡司彰").includes("viceMinister") &&
   tagsOf("郡司彰").includes("specAgriculture") &&
-  !tagsOf("郡司彰").includes("minister"),
-  engine.traitTagLabels(senateProfileByName["郡司彰"]).join("・"));
-check("特性タグ: 長浜博行の「党次の内閣環境相」は閣僚経験に数えない",
-  !tagsOf("長浜博行").includes("minister") &&
   !tagsOf("長浜博行").includes("specEnvironment"),
-  engine.traitTagLabels(senateProfileByName["長浜博行"]).join("・"));
+  ["郡司彰", "羽田雄一郎", "長浜博行", "平野達男"]
+    .map((n) => `${n}=${engine.traitTagLabels(senateProfileByName[n]).join("・")}`)
+    .join(" / "));
 check("特性タグ: 副知事経験者は地方首長経験に数えない（大泉博子・斎藤健）",
   !tagsOf("大泉博子").includes("localChief") &&
   !tagsOf("斎藤健").includes("localChief"));
@@ -159,9 +163,9 @@ const tagCounts = {};
 for (const profile of poolProfiles) {
   for (const t of engine.traitTags(profile)) tagCounts[t] = (tagCounts[t] || 0) + 1;
 }
-check("特性タグ付与人数: 首相経験4人・閣僚経験103人・地方首長経験23人",
+check("特性タグ付与人数: 首相経験4人・閣僚経験107人・地方首長経験23人",
   poolProfiles.length === 678 && tagCounts.pm === 4 &&
-  tagCounts.minister === 103 && tagCounts.localChief === 23,
+  tagCounts.minister === 107 && tagCounts.localChief === 23,
   JSON.stringify(tagCounts));
 
 // 内閣構成サマリー: 史実内閣（28ポスト・19人、兼任者は1人）
@@ -195,8 +199,8 @@ check("構成サマリー: 史実内閣は28ポスト・19人（兼任者は1人
 check("構成サマリー: 参院議員4人（郡司・羽田・長浜・平野）・衆院議員14人・民間人等1人（森本敏）",
   histSummary.senate === 4 && histSummary.house === 14 &&
   histSummary.otherHouse === 1, JSON.stringify(histSummary));
-check("構成サマリー: 閣僚経験者15人・初入閣4人（略歴判定可能19人）",
-  histSummary.cabinetExperienced === 15 && histSummary.firstTime === 4 &&
+check("構成サマリー: 閣僚経験者19人・初入閣0人（略歴判定可能19人）",
+  histSummary.cabinetExperienced === 19 && histSummary.firstTime === 0 &&
   histSummary.experienceKnown === 19, JSON.stringify(histSummary));
 check("構成サマリー: 平均年齢は年齢判明17人で計算される",
   histSummary.ageKnown === 17 &&
@@ -230,13 +234,14 @@ const MEMBER_GROUP = { "自由民主党": "ldp", "民主党": "dpj", "日本維�
   "社会民主党": "sdp", "日本共産党": "jcp", "国民新党": "pnp", "無所属": "ind",
   "たちあがれ日本": "shoha", "新党改革": "shoha", "沖縄社会大衆党": "sdp",
   "新党大地・真民主": "daichi" };
-for (const m of data.senateMembers) {
+// 参院集計からは衆院に立候補している転じた10人の参院側を除く（母数232）
+for (const m of engine.filterSenateMembers(data.senateMembers, {}, {})) {
   const gid = MEMBER_GROUP[m.party];
   if (gid) senateTally[gid]++;
 }
 const votes = { ldp: "安倍晋三", dpj: "海江田万里", ishin: "石原慎太郎",
   komei: "山口那津男", your: "渡辺喜美", mirai: "森裕子", jcp: "志位和夫",
-  sdp: "福島瑞穂", daichi: "石川知裕", pnp: "自見庄三郎", shoha: "藤井孝男",
+  sdp: "福島瑞穂", daichi: "石川知裕", pnp: "自見庄三郎", shoha: "片山虎之助",
   ind: "中村喜四郎" };
 const pm = engine.pmElection(houseTally, senateTally, votes, {});
 check("首班指名: 安倍晋三が衆議院で過半数（294票）",
@@ -313,6 +318,22 @@ check("無所属見直し: 亀井静香・木内孝胤は日本未来の党、�
   houseByName["平智之"].party === "みんなの党",
   ["亀井静香", "木内孝胤", "中津川博郷", "平智之"]
     .map((n) => `${n}=${houseByName[n].party}`).join(" / "));
+// MEMBER_PARTY_GROUP で日本未来の党が mirai に解決し、解散前衆参プールの
+// mirai は65人（亀井静香・木内孝胤を含む）になる
+{
+  const appJs = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const memberPartyGroup = Object.fromEntries(
+    [...appJs.match(/var MEMBER_PARTY_GROUP = \{[^}]+\};/)[0]
+      .matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  const poolGroups = [...data.houseMembers, ...data.senateMembers]
+    .map((m) => memberPartyGroup[m.party] || "ind");
+  check("日本未来の党はmirai区分（プール65人、亀井・木内を含む）",
+    memberPartyGroup["日本未来の党"] === "mirai" &&
+    poolGroups.filter((g) => g === "mirai").length === 65 &&
+    ["亀井静香", "木内孝胤"].every(
+      (n) => memberPartyGroup[houseByName[n].party] === "mirai"),
+    `(mirai=${poolGroups.filter((g) => g === "mirai").length}人)`);
+}
 const senateByName = Object.fromEntries(data.senateMembers.map((m) => [m.name, m]));
 check("無所属見直し: 平山誠・横峯良郎は新党大地・真民主",
   senateByName["平山誠"].party === "新党大地・真民主" &&
@@ -348,7 +369,7 @@ check("参院プロフィール242人分（略歴・読み全員、学歴241人�
   senateProfiles.filter((p) => p.education).length === 241 &&
   senateProfiles.filter((p) => typeof p.senateWins === "number").length === 239,
   `(n=${senateProfiles.length})`);
-// 首班指名グラフ用 breakdown: 票数合計が衆480・参242と一致
+// 首班指名グラフ用 breakdown: 票数合計が衆480・参232（転じた10人の参院側を除く）と一致
 function breakdownTotal(bd) {
   return Object.values(bd || {}).reduce((a, r) => a + r.total, 0);
 }
@@ -356,16 +377,16 @@ function breakdownPartyTotal(bd) {
   return Object.values(bd || {}).reduce(
     (a, r) => a + Object.values(r.byParty).reduce((x, y) => x + y, 0), 0);
 }
-check("首班指名 breakdown 合計: 衆480・参242",
+check("首班指名 breakdown 合計: 衆480・参232",
   breakdownTotal(pm.house.breakdown1) === 480 &&
   breakdownPartyTotal(pm.house.breakdown1) === 480 &&
-  breakdownTotal(pm.senate.breakdown1) === 242 &&
-  breakdownPartyTotal(pm.senate.breakdown1) === 242,
+  breakdownTotal(pm.senate.breakdown1) === 232 &&
+  breakdownPartyTotal(pm.senate.breakdown1) === 232,
   `(衆=${breakdownTotal(pm.house.breakdown1)}, 参=${breakdownTotal(pm.senate.breakdown1)})`);
 check("首班指名 breakdown: 安倍晋三294票は自民党票のみ",
   pm.house.breakdown1["安倍晋三"].total === 294 &&
   pm.house.breakdown1["安倍晋三"].byParty.ldp === 294);
-check("決選投票 breakdown 合計も衆480・参242",
+check("決選投票 breakdown 合計も衆480・参242（合成集計の母数どおり）",
   breakdownTotal(pm3.house.runoffBreakdown) === 480 &&
   breakdownTotal(pm3.senate.runoffBreakdown) === 242,
   `(衆=${breakdownTotal(pm3.house.runoffBreakdown)}, 参=${breakdownTotal(pm3.senate.runoffBreakdown)})`);

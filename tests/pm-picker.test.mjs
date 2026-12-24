@@ -1,6 +1,7 @@
-// 首班指名の参議院議員指名: 指名対象（衆院当選議員480＋参院242）、
+// 首班指名の参議院議員指名: 指名対象（衆院当選議員480＋参院232。
+// 参院から衆院へ立候補した10人の参院側レコードを除く）、
 // デフォルト投票先（史実の首班指名候補・公明は連立で安倍晋三）、
-// 参院過半数122、設定保存・読み込みと旧設定移行の検証
+// 参院母数232・過半数117、設定保存・読み込みと旧設定移行の検証
 // 実行: node tests/pm-picker.test.mjs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -33,7 +34,8 @@ check("無変更で史実議席を完全再現（総480）",
   Object.values(houseTally).reduce((a, n) => a + n, 0) === 480,
   JSON.stringify(houseTally));
 
-// 指名対象は衆院当選議員480人＋参議院議員242人＝722人
+// 指名対象は衆院当選議員480人＋参議院議員232人＝712人
+// （参院から衆院へ立候補した10人の参院側レコードを除く）
 const seen = new Set();
 const electedNames = [];
 for (const dr of result.districtResults) {
@@ -50,10 +52,12 @@ for (const id of Object.keys(result.prWinners)) {
 }
 const senateByName = Object.fromEntries(
   data.senateMembers.map((m) => [m.name, m]));
-check("指名対象は衆院当選議員480人＋参院242人＝722人",
+const senateNominees = engine.filterSenateMembers(data.senateMembers, {}, {});
+check("指名対象は衆院当選議員480人＋参院232人＝712人（転じた10人の参院側を除く）",
   electedNames.length === 480 && data.senateMembers.length === 242 &&
-  electedNames.length + data.senateMembers.length === 722,
-  `(${electedNames.length}+${data.senateMembers.length})`);
+  senateNominees.length === 232 &&
+  electedNames.length + senateNominees.length === 712,
+  `(${electedNames.length}+${senateNominees.length})`);
 check("山口那津男・森裕子・福島瑞穂・自見庄三郎は参院議員（指名対象）",
   senateByName["山口那津男"].party === "公明党" &&
   senateByName["森裕子"].party === "国民の生活が第一" &&
@@ -61,11 +65,12 @@ check("山口那津男・森裕子・福島瑞穂・自見庄三郎は参院議�
   senateByName["自見庄三郎"].party === "国民新党" &&
   !electedNames.includes("山口那津男"));
 
-// 首班指名・決選投票ともpoolは衆院当選議員＋参院議員全員（政党で絞らない）
-check("首班指名・決選投票のpoolは衆院当選議員＋参院議員全員（政党で絞らない）",
+// 首班指名・決選投票ともpoolは衆院当選議員＋参院議員（政党で絞らない。
+// 衆院に立候補している転じた議員の参院側レコードだけを除く）
+check("首班指名・決選投票のpoolは衆院当選議員＋参院議員（転じた議員の参院側を除く）",
   (app.match(/pool: nominees,/g) || []).length === 2 &&
   app.includes("function nomineeMembers(result)") &&
-  app.includes('if (m.house === "参") list.push(m);') &&
+  app.includes("engine.filterSenateMembers(") &&
   app.includes("data-pick-pm-vote") && app.includes("data-pick-pm-runoff"));
 check("説明文に指名対象（衆院当選議員・参議院議員）がある",
   html.includes("投票先は衆院当選議員・参議院議員から選べます") &&
@@ -89,20 +94,23 @@ const MEMBER_GROUP = { "自由民主党": "ldp", "民主党": "dpj",
   "沖縄社会大衆党": "sdp", "日本共産党": "jcp", "国民新党": "pnp",
   "新党大地・真民主": "daichi", "たちあがれ日本": "shoha",
   "新党改革": "shoha", "無所属": "ind" };
-for (const m of data.senateMembers) {
+for (const m of engine.filterSenateMembers(data.senateMembers, {}, {})) {
   const gid = MEMBER_GROUP[m.party];
   if (gid) senateTally[gid]++;
 }
-check("参院実数は242人（区分別集計の合計）",
-  Object.values(senateTally).reduce((a, n) => a + n, 0) === 242,
+check("参院集計は232票（242人から転じた10人の参院側を除く）",
+  Object.values(senateTally).reduce((a, n) => a + n, 0) === 232 &&
+  senateTally.ldp === 80 && senateTally.your === 8 &&
+  senateTally.mirai === 8 && senateTally.shoha === 4,
   JSON.stringify(senateTally));
 
 // デフォルト投票先一覧（全12区分）。大地・諸派・無所属は当選回数最多
-// （大地=石川知裕、諸派=藤井孝男、無所属=中村喜四郎）
+// （大地=石川知裕、諸派=片山虎之助（藤井孝男は衆院当選議員で維新区分）、
+// 無所属=中村喜四郎）
 const defaultVotes = { ldp: "安倍晋三", dpj: "海江田万里",
   ishin: "石原慎太郎", komei: engine.PM_COALITION_DEFAULTS.komei,
   your: "渡辺喜美", mirai: "森裕子", jcp: "志位和夫", sdp: "福島瑞穂",
-  daichi: "石川知裕", pnp: "自見庄三郎", shoha: "藤井孝男",
+  daichi: "石川知裕", pnp: "自見庄三郎", shoha: "片山虎之助",
   ind: "中村喜四郎" };
 const pmDefault = engine.pmElection(houseTally, senateTally, defaultVotes, {});
 check("デフォルト: 安倍晋三325票（自民294＋公明31）を維持・組閣母体は自民＋公明",
@@ -123,23 +131,28 @@ check("デフォルト衆院: 海江田57・石原54・渡辺18・森9・志位8
   pmDefault.house.round1["石川知裕"] === 1 &&
   pmDefault.house.round1["中村喜四郎"] === 5,
   JSON.stringify(pmDefault.house.round1));
-check("デフォルト参院: 安倍101票（自民82＋公明19）で過半数122に届かず決選",
-  pmDefault.senate.round1["安倍晋三"] === 101 &&
+check("デフォルト参院: 安倍99票（自民80＋公明19）で過半数117に届かず決選",
+  pmDefault.senate.total === 232 && pmDefault.senate.majority === 117 &&
+  pmDefault.senate.round1["安倍晋三"] === 99 &&
   pmDefault.senate.round1["海江田万里"] === 87 &&
   pmDefault.senate.decisiveRound === 2 &&
-  pmDefault.senate.runoff["安倍晋三"] === 101 &&
+  pmDefault.senate.runoff["安倍晋三"] === 99 &&
   pmDefault.senate.runoff["海江田万里"] === 87,
   JSON.stringify(pmDefault.senate.round1));
 
-// 参院過半数は122票（実数242人）: 121票では決選、122票で第1回当選
-const pm121 = engine.pmElection(houseTally, { ldp: 121, dpj: 121 },
+// 参院過半数は母数から計算する（母数232なら117票、母数242なら122票）
+const pm116 = engine.pmElection(houseTally, { ldp: 116, dpj: 116 },
+  { ldp: "安倍晋三", dpj: "海江田万里" }, {});
+const pm117 = engine.pmElection(houseTally, { ldp: 117, dpj: 115 },
   { ldp: "安倍晋三", dpj: "海江田万里" }, {});
 const pm122 = engine.pmElection(houseTally, { ldp: 122, dpj: 120 },
   { ldp: "安倍晋三", dpj: "海江田万里" }, {});
-check("参院過半数は122票（121票は決選・122票は第1回で決定）",
-  pm121.senate.decisiveRound === 2 && pm122.senate.decisiveRound === 1 &&
-  pm122.senate.winner === "安倍晋三" &&
-  app.includes('pmGraphHtml("参議院 第1回投票", pm.senate.breakdown1, 242, 122)'));
+check("参院過半数は母数232で117票（116票は決選・117票は第1回で決定）",
+  pm116.senate.majority === 117 && pm116.senate.decisiveRound === 2 &&
+  pm117.senate.decisiveRound === 1 &&
+  pm117.senate.winner === "安倍晋三" &&
+  pm122.senate.majority === 122 &&
+  app.includes("pm.senate.total, pm.senate.majority"));
 
 // 公明党が自党党首・山口那津男（参院議員）を指名できる
 const pmKomeiYamaguchi = engine.pmElection(houseTally, senateTally,
@@ -196,11 +209,53 @@ check("設定保存・読み込みで投票先を保持（pmVotes/pmRunoffVotes�
   app.includes("state.pmVotes = c.pmVotes || {};") &&
   app.includes("state.pmRunoffVotes = c.pmRunoffVotes || {};"));
 check("指名対象（衆院当選議員・参院議員）への投票先はデフォルトで上書きされない",
-  app.includes("if (!state.pmVotes[g.id] || !nomineeNames[state.pmVotes[g.id]])"));
+  app.includes("nomineeByKey[key]") &&
+  app.includes("state.pmVoteKeys[g.id] = defaults.keys[g.id]"));
 check("旧設定（version 11以前）の旧デフォルト投票先だけを破棄して移行する",
   app.includes("PM_OLD_DEFAULTS_V11") &&
   app.includes('dpj: "野田佳彦", mirai: "小沢一郎", sdp: "照屋寛徳", pnp: "野間健"') &&
   app.includes("settingsVersion < 12"));
+
+// PM_LEADERS の全エントリが指名対象プール（無変更時の衆院当選議員＋
+// 参院議員）で自党区分として解決できるか。氏名表記のずれがあると
+// デフォルト投票先が黙って代替候補に落ちるため、ここで検出する。
+// 例外なし（全党首が指名対象にいる）。
+{
+  const pmLeaders = Object.fromEntries(
+    [...app.match(/var PM_LEADERS = \{[^}]+\};/)[0]
+      .matchAll(/(\w+):\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  const memberPartyGroup = Object.fromEntries(
+    [...app.match(/var MEMBER_PARTY_GROUP = \{[^}]+\};/)[0]
+      .matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  const nomineePool = [];
+  const nomineeSeen = new Set();
+  for (const dr of result.districtResults) {
+    if (dr.winner && !nomineeSeen.has(dr.winner.id)) {
+      nomineeSeen.add(dr.winner.id);
+      nomineePool.push({ name: dr.winner.name,
+        group: engine.PARTY_TO_GROUP[dr.winner.party] || "shoha" });
+    }
+  }
+  for (const [id, w] of Object.entries(result.prWinners)) {
+    if (!nomineeSeen.has(id)) {
+      nomineeSeen.add(id);
+      nomineePool.push({ name: w.entry.name,
+        group: engine.PARTY_TO_GROUP[w.party] || "shoha" });
+    }
+  }
+  for (const m of engine.filterSenateMembers(data.senateMembers, {}, {})) {
+    nomineePool.push({ name: m.name,
+      group: memberPartyGroup[m.party] || "ind" });
+  }
+  const unresolvedLeaders = Object.entries(pmLeaders)
+    .filter(([g, name]) => !nomineePool.some(
+      (m) => m.name === name && m.group === g))
+    .map(([g, name]) => `${g}:${name}`);
+  check("PM_LEADERSが指名対象プールで自党区分として解決できる（既知の落選例外を除く）",
+    JSON.stringify(unresolvedLeaders) ===
+      JSON.stringify([]),
+    `(未解決=${unresolvedLeaders.join(",") || "なし"})`);
+}
 
 console.log(ok ? "\n首班指名ピッカー検証: 全項目OK" : "\n首班指名ピッカー検証: NGあり");
 process.exit(ok ? 0 : 1);

@@ -102,6 +102,7 @@ const byPost = (rows) => Object.fromEntries(rows.map((r) => [r.post, r]));
     total === 480, `(総${total})`);
 
   // 組閣母体（自民＋公明）のプール: 当選衆院議員＋参院議員
+  // （衆院に立候補している転じた議員の参院側レコードは除く）
   const pool = [], seen = new Set();
   const addHouse = (id, name, party) => {
     if (seen.has(id)) return;
@@ -109,7 +110,8 @@ const byPost = (rows) => Object.fromEntries(rows.map((r) => [r.post, r]));
     const g = engine.PARTY_TO_GROUP[party] || "shoha";
     if (g !== "ldp" && g !== "komei") return;
     const p = data.profiles[id];
-    pool.push({ name, group: g, house: "衆", tags: engine.traitTags(p),
+    pool.push({ name, group: g, house: "衆", candidateId: id,
+      tags: engine.traitTags(p),
       wins: p && typeof p.houseWins === "number" ? p.houseWins : null });
   };
   result.districtResults.forEach((dr) => {
@@ -120,14 +122,18 @@ const byPost = (rows) => Object.fromEntries(rows.map((r) => [r.post, r]));
     addHouse(id, w.entry.name, w.party);
   });
   const senGroup = { "自由民主党": "ldp", "公明党": "komei" };
-  data.senateMembers.forEach((mem) => {
+  engine.filterSenateMembers(data.senateMembers, {}, {}).forEach((mem) => {
     const g = senGroup[mem.party];
     if (!g) return;
     const p = data.senateProfiles[mem.id];
-    pool.push({ name: mem.name, group: g, house: "参",
+    pool.push({ name: mem.name, group: g, house: "参", senateId: mem.id,
       tags: engine.traitTags(p),
       wins: p && typeof p.senateWins === "number" ? p.senateWins : null });
   });
+  check("史実シナリオ: 組閣プールは衆325＋参99＝424人で同一人物の2行がない",
+    pool.length === 424 &&
+    new Set(pool.map((m) => engine.personKey(m))).size === 424,
+    `(${pool.length}人)`);
 
   const rows = engine.suggestFormationCabinet({
     winner: "安倍晋三", preCabinet: engine.HISTORICAL_CABINET, pool,
