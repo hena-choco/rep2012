@@ -63,8 +63,8 @@ check("開票終了後に結果表示へつなげる（自動遷移＋最終結�
   app.includes("countingAutoTimer") && app.includes('setCountingView("results")'));
 check("組閣段は首班指名の結果から開く（unlockFormation）",
   app.includes("function unlockFormation") && app.includes("formationUnlocked"));
-check("設定はversion 12（思想座標4軸・票の自動配分・首班指名の参院議員指名、旧設定は移行）",
-  app.includes("version: 12") && app.includes("sanitizeIdeologyCoords") &&
+check("設定はversion 13（思想座標4軸・票の自動配分・首班指名の参院議員指名・同名別人のID併記、旧設定は移行）",
+  app.includes("version: 13") && app.includes("pmVoteIds: state.pmVoteIds") && app.includes("sanitizeIdeologyCoords") &&
   html.includes("4軸座標") &&
   app.includes("settingsVersion < 9") &&
   app.includes("voteAllocations") &&

@@ -4,7 +4,10 @@
 // - 参院集計から10票除かれる（母数232・過半数117）
 // - 落選4人が組閣プールに出ない
 // - 不出馬切替（比例単独は名簿無効化）で参院議員として戻る
-// - 同名の別人（金子恵美）の区別と表記違い（髙木義明／高木義明）の照合
+// - 同名の別人（金子恵美2人）の区別と表記違い（髙木義明／高木義明）の照合
+// - 首班指名・決選投票で同名別人への投票が合算されないこと
+// - 設定往復（氏名＋ID併記・version 13）でIDが保持されること
+// - 旧設定（IDなし）の曖昧氏名が別人へ帰属しないこと
 // - 内閣構成サマリーの兼任一意化はID基準
 // 実行: node tests/duplicate-persons.test.mjs
 import { readFileSync } from "node:fs";
@@ -382,6 +385,164 @@ check("人物キーは候補者ID・参院ID優先（転じた議員は両IDで�
     ]).length === 3);
 }
 
+// ---- 同名の別人・金子恵美2人: 首班指名・決選投票で合算しない ----
+const kanekoHouse = { name: "金子恵美", house: "衆", group: "ldp",
+  candidateId: "niigata-4-1", partyName: "自民党",
+  constituency: "新潟第4区", tags: [], wins: 1 };
+const kanekoSenate = { name: "金子恵美", house: "参", group: "dpj",
+  senateId: "senate-028", partyName: "民主党",
+  constituency: "福島県選挙区", tags: [], wins: 1 };
+const kanekoPool = [kanekoHouse, kanekoSenate];
+check("氏名だけでは同名の別人を特定できない（一意な場合だけ解決）",
+  engine.resolveUniquePersonByName(kanekoPool, "金子恵美") === null &&
+  engine.resolveUniquePersonByName([kanekoHouse], "金子恵美") ===
+    kanekoHouse &&
+  engine.dedupePersonPool(kanekoPool).length === 2 &&
+  engine.dedupePersonPool([
+    { name: "義家弘介", house: "参", senateId: "senate-125" },
+    { name: "義家弘介", house: "衆", candidateId: "kanagawa-16-1" },
+  ]).length === 1 &&
+  engine.dedupePersonPool([
+    { name: "義家弘介", house: "参", senateId: "senate-125" },
+    { name: "義家弘介", house: "衆", candidateId: "kanagawa-16-1" },
+  ])[0].house === "衆" &&
+  engine.hasPersonId(kanekoHouse) && engine.hasPersonId(kanekoSenate) &&
+  !engine.hasPersonId({ name: "金子恵美" }));
+const pmKaneko = engine.pmElection(houseTally, tallyAfter, {
+  ldp: "candidate:niigata-4-1", dpj: "senate:senate-028",
+  komei: { name: "金子恵美", candidateId: "niigata-4-1" },
+}, {});
+check("首班指名: 金子恵美2人への投票は合算されずIDで勝者が決まる",
+  pmKaneko.house.round1["candidate:niigata-4-1"] === 325 &&
+  pmKaneko.house.round1["senate:senate-028"] === 57 &&
+  !("金子恵美" in pmKaneko.house.round1) &&
+  pmKaneko.senate.round1["candidate:niigata-4-1"] === 99 &&
+  pmKaneko.senate.round1["senate:senate-028"] === 87 &&
+  pmKaneko.winner === "candidate:niigata-4-1" &&
+  JSON.stringify(pmKaneko.nominatingParties) ===
+    JSON.stringify(["ldp", "komei"]),
+  JSON.stringify(pmKaneko.house.round1));
+const pmRunoffKaneko = engine.pmElection(
+  { ldp: 200, dpj: 150, komei: 130 }, { ldp: 80, dpj: 87, komei: 19 },
+  { ldp: "candidate:niigata-4-1", dpj: "senate:senate-028",
+    komei: "安倍晋三" },
+  { komei: "senate:senate-028" });
+check("決選投票: 金子恵美2人が決選の2人になりIDで勝者が決まる",
+  pmRunoffKaneko.house.decisiveRound === 2 &&
+  pmRunoffKaneko.house.finalists.includes("candidate:niigata-4-1") &&
+  pmRunoffKaneko.house.finalists.includes("senate:senate-028") &&
+  pmRunoffKaneko.house.runoff["senate:senate-028"] === 280 &&
+  pmRunoffKaneko.house.runoff["candidate:niigata-4-1"] === 200 &&
+  pmRunoffKaneko.winner === "senate:senate-028",
+  JSON.stringify(pmRunoffKaneko.house));
+check("投票先の正規化: 転じた議員の参院IDは候補者IDへ寄せ、同名別人は分ける",
+  engine.pmVoteKey("senate:senate-125") === "candidate:kanagawa-16-1" &&
+  engine.pmVoteKey({ name: "金子恵美", senateId: "senate-028" }) ===
+    "senate:senate-028" &&
+  engine.pmVoteKey({ name: "金子恵美", candidateId: "niigata-4-1" }) ===
+    "candidate:niigata-4-1" &&
+  engine.pmVoteKey("安倍晋三") === "安倍晋三");
+// デフォルト投票先を人物キーで渡しても安倍晋三325票・参99票を維持
+const pmDefaultById = engine.pmElection(houseTally, tallyAfter, {
+  ...defaultVotes,
+  ldp: "candidate:yamaguchi-4-1", komei: "candidate:yamaguchi-4-1",
+}, {});
+check("首班指名デフォルト: 人物キー投票でも安倍晋三 衆325票・参99票",
+  pmDefaultById.winner === "candidate:yamaguchi-4-1" &&
+  pmDefaultById.house.round1["candidate:yamaguchi-4-1"] === 325 &&
+  pmDefaultById.senate.round1["candidate:yamaguchi-4-1"] === 99 &&
+  pmDefaultById.nominatingParties.length === 2);
+
+// ---- 組閣の勝者・旧設定の曖昧氏名・設定往復 ----
+{
+  const pool = [
+    { name: "勝者", candidateId: "winner-1", tags: ["minister"], wins: 5 },
+    kanekoHouse, kanekoSenate,
+  ];
+  const winnerSenate = engine.suggestFormationCabinet({
+    posts: ["内閣総理大臣", "財務大臣"],
+    winner: kanekoSenate, preCabinet: [], pool,
+  });
+  const winnerAmbiguous = engine.suggestFormationCabinet({
+    posts: ["内閣総理大臣", "財務大臣"],
+    winner: "金子恵美", preCabinet: [], pool,
+  });
+  check("組閣の勝者: ID付きなら同名の本人（参院・金子恵美）、氏名だけでは特定できず空欄",
+    winnerSenate[0].member === "金子恵美" &&
+    winnerSenate[0].senateId === "senate-028" &&
+    !winnerSenate[0].candidateId &&
+    winnerAmbiguous[0].member === "");
+  const cleared = engine.clearFormationCabinet(winnerSenate, kanekoSenate);
+  check("空欄に戻す: 同名の別人のうち勝者本人（参院・金子恵美）をID付きで首相に残す",
+    cleared[0].member === "金子恵美" &&
+    cleared[0].senateId === "senate-028" &&
+    cleared[0].basis === "pm" &&
+    cleared[1].member === "" && !cleared[1].senateId);
+  // 旧設定（IDなし）の解散前内閣行: 同名の別人が複数いれば引き継がず、
+  // プール内で一意ならIDを補完して引き継ぐ
+  const legacyAmbiguous = engine.suggestFormationCabinet({
+    posts: ["内閣総理大臣", "財務大臣"],
+    winner: pool[0],
+    preCabinet: [{ post: "財務大臣", name: "金子恵美", group: "ldp" }],
+    pool,
+  });
+  const legacyUnique = engine.suggestFormationCabinet({
+    posts: ["内閣総理大臣", "財務大臣"],
+    winner: pool[0],
+    preCabinet: [{ post: "財務大臣", name: "金子恵美", group: "dpj" }],
+    pool: [pool[0], kanekoSenate],
+  });
+  check("旧設定の曖昧氏名は別人へ帰属させず、一意な氏名はID補完して引き継ぐ",
+    legacyAmbiguous.find((r) => r.post === "財務大臣").member === "" &&
+    legacyAmbiguous.find((r) => r.post === "財務大臣").basis === "" &&
+    legacyUnique.find((r) => r.post === "財務大臣").member === "金子恵美" &&
+    legacyUnique.find((r) => r.post === "財務大臣").senateId ===
+      "senate-028" &&
+    legacyUnique.find((r) => r.post === "財務大臣").basis ===
+      "reappointed");
+  // 設定往復（JSON化→正規化）で組閣行のIDが保持される
+  const formationRows = engine.suggestFormationCabinet({
+    posts: ["内閣総理大臣", "財務大臣", "総務大臣"],
+    winner: pool[0],
+    preCabinet: [
+      { post: "財務大臣", name: "金子恵美", senateId: "senate-028" },
+      { post: "総務大臣", name: "金子恵美", candidateId: "niigata-4-1" },
+    ],
+    pool,
+  });
+  const roundTrip = engine.normalizeFormationCabinet(
+    JSON.parse(JSON.stringify(formationRows)));
+  check("設定往復: 組閣行は氏名＋ID併記で金子恵美2人のIDが保持される",
+    roundTrip.find((r) => r.post === "財務大臣").senateId ===
+      "senate-028" &&
+    !roundTrip.find((r) => r.post === "財務大臣").candidateId &&
+    roundTrip.find((r) => r.post === "総務大臣").candidateId ===
+      "niigata-4-1" &&
+    !roundTrip.find((r) => r.post === "総務大臣").senateId &&
+    roundTrip.every((r) => "basis" in r && "basisLabel" in r),
+    JSON.stringify(roundTrip));
+  // 組閣行の正規化: memberCandidateId 表記も受け、空席行ではIDを落とす
+  const normalizedIds = engine.normalizeFormationCabinet([
+    { post: "財務大臣", member: "金子恵美",
+      memberCandidateId: "niigata-4-1", basis: "manual",
+      basisLabel: "手動" },
+    { post: "総務大臣", member: "金子恵美" },
+    { post: "法務大臣", member: "", candidateId: "niigata-4-1" },
+  ]);
+  check("組閣行: ID併記を保持し、空席行ではIDを落とし、旧形式も読める",
+    normalizedIds[0].candidateId === "niigata-4-1" &&
+    normalizedIds[0].basis === "manual" &&
+    normalizedIds[1].member === "金子恵美" &&
+    !("candidateId" in normalizedIds[1]) &&
+    !("candidateId" in normalizedIds[2]) &&
+    engine.cabinetSummary([
+      { post: "財務大臣", member: "金子恵美",
+        memberCandidateId: "niigata-4-1" },
+      { post: "総務大臣", member: "金子恵美",
+        memberSenateId: "senate-028" },
+    ], {}).people === 2);
+}
+
 // ---- app.js / index.html の配線（静的確認） ----
 check("首班指名・組閣・参院集計が filterSenateMembers で参院側を除く",
   (app.match(/engine\.filterSenateMembers\(/g) || []).length >= 3 &&
@@ -390,10 +551,39 @@ check("首班指名・組閣・参院集計が filterSenateMembers で参院側�
 check("ピッカー選択は人物キーで特定する（同名行の取り違え防止）",
   app.includes('data-picker-select="\' + esc(engine.personKey(m))') &&
   app.includes("engine.personKey(m) === b.dataset.pickerSelect"));
-check("設定形式は氏名保存のまま（組閣のIDは保存時に落とす・version 12）",
-  app.includes("version: 12") &&
-  app.includes("組閣は氏名保存（画面内の候補者ID・参院IDは落とす）") &&
-  app.includes("pmVotes: state.pmVotes, pmRunoffVotes: state.pmRunoffVotes"));
+check("画面: 氏名保存＋ID併記（version 13）で旧設定を一意照合で補完する",
+  app.includes("version: 13") &&
+  app.includes("pmVotes: state.pmVotes, pmVoteIds: state.pmVoteIds") &&
+  app.includes("pmRunoffVotes: state.pmRunoffVotes, pmRunoffVoteIds: state.pmRunoffVoteIds") &&
+  app.includes("state.pmVoteIds = c.pmVoteIds || {};") &&
+  app.includes("state.pmRunoffVoteIds = c.pmRunoffVoteIds || {};") &&
+  app.includes("out.candidateId = row.candidateId;") &&
+  app.includes("out.senateId = row.senateId;") &&
+  app.includes("backfillCabinetLineupIds();") &&
+  app.includes("resolveUniquePoolByName(memberPool, row.name)"));
+check("画面: 首班指名は人物キーで集計し、特定できない旧設定はデフォルトへ戻す",
+  app.includes("function defaultPmVoteEntries(nominees)") &&
+  app.includes("function setPmVote(votes, voteIds, gid, entry)") &&
+  app.includes("state.pmVotes[g.id], state.pmVoteIds[g.id], nominees") &&
+  app.includes("if (!entry) entry = defaults[g.id] || null;") &&
+  app.includes("voteKeys(state.pmVotes, state.pmVoteIds)") &&
+  app.includes("voteKeys(state.pmRunoffVotes, state.pmRunoffVoteIds)") &&
+  app.includes("pm.winnerEntry = pm.winner") &&
+  app.includes("engine.dedupePersonPool(list)"));
+check("画面: 組閣は勝者本人をID基準で引き継ぎ、曖昧な旧設定行は空欄へ戻す",
+  app.includes("function resolveFormationRowEntry(row, pool, universe)") &&
+  app.includes("resolveFormationRowEntry(row, pool, ctx.nominees)") &&
+  app.includes('assignFormationRowEntry(row, winnerEntry, "pm"') &&
+  app.includes('assignFormationRowEntry(row, null, "", "")') &&
+  app.includes("winner: winnerEntry,") &&
+  app.includes("state.formationCabinet, winnerEntry)") &&
+  app.includes("engine.dedupePersonPool(pool)"));
+check("画面: 同名の別人には衆/参・政党・選挙区を添えて表示し、兼任バッジは人物キー基準",
+  app.includes("function personDisplayLabel(entry, pool)") &&
+  app.includes("personDisplayLabel(entry, nominees)") &&
+  app.includes("personDisplayLabel(info, ctx.nominees)") &&
+  app.includes("function otherPostsByPerson(rows, excludeIndex, pool)") &&
+  app.includes("assignments[engine.personKey(m)]"));
 check("説明文に参院側を数えない旨と母数・過半数がある",
   html.includes("参院から衆院へ") && html.includes("参院232票") &&
   html.includes("過半数117票") &&

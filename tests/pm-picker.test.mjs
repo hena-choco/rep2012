@@ -203,14 +203,20 @@ check("自動提案でも勝者・山口那津男が首相ポストに入る",
   formation.find((r) => r.post === "内閣総理大臣").member === "山口那津男");
 
 // 設定保存・読み込みで参院議員への投票先を保持し、旧デフォルトは移行する
-check("設定保存・読み込みで投票先を保持（pmVotes/pmRunoffVotes往復・version 12）",
-  app.includes("version: 12") &&
-  app.includes("pmVotes: state.pmVotes, pmRunoffVotes: state.pmRunoffVotes") &&
+check("設定保存・読み込みで投票先を保持（氏名＋ID併記・version 13）",
+  app.includes("version: 13") &&
+  app.includes("pmVotes: state.pmVotes, pmVoteIds: state.pmVoteIds") &&
+  app.includes("pmRunoffVotes: state.pmRunoffVotes, pmRunoffVoteIds: state.pmRunoffVoteIds") &&
   app.includes("state.pmVotes = c.pmVotes || {};") &&
-  app.includes("state.pmRunoffVotes = c.pmRunoffVotes || {};"));
+  app.includes("state.pmVoteIds = c.pmVoteIds || {};") &&
+  app.includes("state.pmRunoffVotes = c.pmRunoffVotes || {};") &&
+  app.includes("state.pmRunoffVoteIds = c.pmRunoffVoteIds || {};"));
 check("指名対象（衆院当選議員・参院議員）への投票先はデフォルトで上書きされない",
-  app.includes("nomineeByKey[key]") &&
-  app.includes("state.pmVoteKeys[g.id] = defaults.keys[g.id]"));
+  app.includes("function defaultPmVoteEntries(nominees)") &&
+  app.includes("function setPmVote(votes, voteIds, gid, entry)") &&
+  app.includes("state.pmVotes[g.id], state.pmVoteIds[g.id], nominees") &&
+  app.includes("if (!entry) entry = defaults[g.id] || null;") &&
+  app.includes("voteKeys(state.pmVotes, state.pmVoteIds)"));
 check("旧設定（version 11以前）の旧デフォルト投票先だけを破棄して移行する",
   app.includes("PM_OLD_DEFAULTS_V11") &&
   app.includes('dpj: "野田佳彦", mirai: "小沢一郎", sdp: "照屋寛徳", pnp: "野間健"') &&

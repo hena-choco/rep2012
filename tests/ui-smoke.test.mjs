@@ -162,8 +162,8 @@ const tab = (w, name) =>
     dpjEnergy === "0" && miraiEnergy === "5",
     `(民主${dpjEnergy}・未来${miraiEnergy})`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("保存し直すと version 12・4軸座標になる（民主[2,-1,1,0]・未来[4,-4,3,5]）",
-    saved.version === 12 &&
+  check("保存し直すと version 13・4軸座標になる（民主[2,-1,1,0]・未来[4,-4,3,5]）",
+    saved.version === 13 &&
     JSON.stringify(saved.ideologyCoords.dpj) === "[2,-1,1,0]" &&
     JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
   w.close();
@@ -178,8 +178,8 @@ const tab = (w, name) =>
   };
   const w = load("http://localhost/", legacy);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("旧設定（5要素）は2番目の要素を除いて version 12・4軸で保存し直される",
-    saved.version === 12 &&
+  check("旧設定（5要素）は2番目の要素を除いて version 13・4軸で保存し直される",
+    saved.version === 13 &&
     JSON.stringify(saved.ideologyCoords.dpj) === "[3,-2,2,4]" &&
     JSON.stringify(saved.ideologyCoords.mirai) === "[4,-4,3,5]");
   check("旧設定読み込みで手動配分は変更されない",
@@ -255,8 +255,8 @@ const tab = (w, name) =>
     !!manualBox.querySelector("[data-allocation-auto]"),
     `(${manualBox.textContent.replace(/\s+/g, " ").slice(0, 120)}…)`);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("手動配分が version 12 設定に保存される",
-    saved.version === 12 &&
+  check("手動配分が version 13 設定に保存される",
+    saved.version === 13 &&
     Object.values(saved.voteAllocations).some((shares) =>
       Object.values(shares).includes(80)));
   // 手動配分は自動配分の上限80%を超えて合計100%まで配分できる
@@ -272,7 +272,7 @@ const tab = (w, name) =>
     fullBox.textContent.includes("票の配分（手動）") &&
     fullBox.textContent.includes("合計 100%") &&
     fullBox.textContent.includes("棄権・白票 0%") &&
-    savedFull.version === 12 &&
+    savedFull.version === 13 &&
     Object.values(savedFull.voteAllocations).some((shares) =>
       Object.values(shares).includes(100)));
   // 合計100%超は制限される
@@ -316,8 +316,8 @@ const tab = (w, name) =>
   };
   const w = load("http://localhost/", legacy);
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("旧設定の譲渡指定は一本化配分として移行し version 12 で保存される",
-    saved.version === 12 && !("voteTransfers" in saved) &&
+  check("旧設定の譲渡指定は一本化配分として移行し version 13 で保存される",
+    saved.version === 13 && !("voteTransfers" in saved) &&
     saved.voteAllocations[from.id][to.id] === 50 &&
     Object.keys(saved.voteAllocations[from.id]).length === 1);
   tab(w, "candidates");
@@ -491,10 +491,12 @@ const tab = (w, name) =>
     pickByName(d, "山口那津男") &&
     d.querySelector("#pm-vote").textContent.includes("山口那津男 88票"));
   const saved = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("参院議員への投票先が設定に保存される（version 12）",
-    saved.version === 12 && saved.pmVotes.komei === "山口那津男" &&
-    saved.pmVotes.dpj === "山口那津男",
-    `(${JSON.stringify(saved.pmVotes)})`);
+  check("参院議員への投票先が設定に保存される（version 13・ID併記）",
+    saved.version === 13 && saved.pmVotes.komei === "山口那津男" &&
+    saved.pmVotes.dpj === "山口那津男" &&
+    saved.pmVoteIds.komei.senateId &&
+    saved.pmVoteIds.komei.senateId === saved.pmVoteIds.dpj.senateId,
+    `(${JSON.stringify(saved.pmVotes)} / ${JSON.stringify(saved.pmVoteIds)})`);
   w.close();
 
   const w2 = load("http://localhost/", saved);
@@ -549,7 +551,7 @@ const tab = (w, name) =>
   const saved5 = JSON.parse(w5.localStorage.getItem("rep2012-settings-v2"));
   const pmText5 = w5.document.querySelector("#pm-vote").textContent;
   check("旧設定の旧デフォルトは新デフォルトへ移行（海江田・森・福島・自見）",
-    saved5.version === 12 &&
+    saved5.version === 13 &&
     !Object.values(saved5.pmVotes).includes("野田佳彦") &&
     !Object.values(saved5.pmVotes).includes("小沢一郎") &&
     pmText5.includes("森裕子 9票") && pmText5.includes("福島瑞穂 2票") &&
@@ -596,10 +598,93 @@ const tab = (w, name) =>
     b.closest("tr").textContent.replace(/\s+/g, " ").startsWith("参"));
   senateKanekoBtn.click();
   const savedKaneko = JSON.parse(w.localStorage.getItem("rep2012-settings-v2"));
-  check("参院・金子恵美を選べる（設定は氏名保存のまま）",
+  check("参院・金子恵美を選べる（設定は氏名＋参院ID併記・表示で区別）",
+    savedKaneko.version === 13 &&
     savedKaneko.pmVotes.dpj === "金子恵美" &&
-    d.querySelector("#pm-vote").textContent.includes("金子恵美 57票"));
+    savedKaneko.pmVoteIds.dpj.senateId === "senate-028" &&
+    !savedKaneko.pmVoteIds.dpj.candidateId &&
+    d.querySelector("#pm-vote").textContent
+      .includes("金子恵美（参・民主党・福島県選挙区） 57票"));
   w.close();
+
+  // 設定往復: 衆院・金子恵美と参院・金子恵美への投票が合算されず、
+  // リロード後もIDで区別される
+  const wKaneko = load("http://localhost/", {
+    version: 13,
+    pmVotes: { ldp: "金子恵美", dpj: "金子恵美", komei: "金子恵美" },
+    pmVoteIds: {
+      ldp: { candidateId: "niigata-4-1" },
+      dpj: { senateId: "senate-028" },
+      komei: { candidateId: "niigata-4-1" }
+    }
+  });
+  tab(wKaneko, "pm");
+  const kanekoText = wKaneko.document.querySelector("#pm-vote").textContent;
+  const savedKaneko2 =
+    JSON.parse(wKaneko.localStorage.getItem("rep2012-settings-v2"));
+  check("金子恵美2人への投票は合算されず設定往復でID保持（衆325票・参57票）",
+    kanekoText.includes("金子恵美（衆・自民党・新潟第4区） 325票") &&
+    kanekoText.includes("金子恵美（参・民主党・福島県選挙区） 57票") &&
+    kanekoText.includes(
+      "首班指名の勝者: 金子恵美（衆・自民党・新潟第4区）") &&
+    savedKaneko2.pmVoteIds.ldp.candidateId === "niigata-4-1" &&
+    savedKaneko2.pmVoteIds.dpj.senateId === "senate-028");
+  wKaneko.document.querySelector("#go-formation").click();
+  const kanekoPmRow = [...wKaneko.document
+    .querySelectorAll("#cabinet-posts table tr")]
+    .find((tr) => tr.textContent.includes("内閣総理大臣"));
+  check("勝者の組閣引き継ぎもID基準（衆院・金子恵美が首相）",
+    !!kanekoPmRow &&
+    kanekoPmRow.textContent.includes("金子恵美（衆・自民党・新潟第4区）"),
+    `(${kanekoPmRow ? kanekoPmRow.textContent.trim() : "首相行なし"})`);
+  wKaneko.close();
+
+  // 旧設定（version 12・IDなし）の曖昧氏名・金子恵美は別人へ帰属させず
+  // デフォルト投票先へ戻し、一意な氏名はIDを補完する。組閣配置も、
+  // 母体（自民＋民主）に金子恵美2人がいる曖昧氏名は空欄へ戻し、
+  // ID付き配置は保持される
+  const formationPosts = ["内閣総理大臣", "副総理", "総務大臣", "法務大臣",
+    "外務大臣", "財務大臣", "文部科学大臣", "厚生労働大臣",
+    "農林水産大臣", "経済産業大臣", "国土交通大臣", "環境大臣",
+    "防衛大臣", "内閣官房長官", "復興大臣"];
+  const wLegacy = load("http://localhost/#formation", {
+    version: 12,
+    pmVotes: { ishin: "金子恵美", dpj: "安倍晋三", komei: "山口那津男" },
+    pmRunoffVotes: { ishin: "金子恵美" },
+    formationCabinet: formationPosts.map((post) => ({
+      post,
+      member: post === "内閣総理大臣" ? "安倍晋三"
+        : post === "財務大臣" || post === "総務大臣" ? "金子恵美" : "",
+      ...(post === "総務大臣" ? { senateId: "senate-028" } : {}),
+      basis: "manual", basisLabel: "手動"
+    }))
+  });
+  await sleep(1700); // 自動保存（定期チェック）で移行結果が保存される
+  const savedLegacy =
+    JSON.parse(wLegacy.localStorage.getItem("rep2012-settings-v2"));
+  check("旧設定の曖昧氏名はデフォルトへ戻り、一意な氏名はID補完される",
+    savedLegacy.version === 13 &&
+    savedLegacy.pmVotes.ishin === "石原慎太郎" &&
+    !savedLegacy.pmRunoffVotes.ishin &&
+    savedLegacy.pmVotes.komei === "山口那津男" &&
+    !!savedLegacy.pmVoteIds.komei.senateId &&
+    wLegacy.document.querySelector("#pm-vote").textContent
+      .includes("石原慎太郎 54票"),
+    `(${JSON.stringify(savedLegacy.pmVotes)} / ` +
+    `${JSON.stringify(savedLegacy.pmVoteIds)})`);
+  const formationRows = [...wLegacy.document
+    .querySelectorAll("#cabinet-posts table tr")];
+  const financeRow = formationRows.find((tr) =>
+    tr.textContent.includes("財務大臣"));
+  const somuRow = formationRows.find((tr) =>
+    tr.textContent.includes("総務大臣"));
+  check("旧設定の組閣・曖昧氏名は空欄へ戻り、ID付き配置は保持される",
+    !!financeRow && financeRow.textContent.includes("（空席）") &&
+    !!somuRow &&
+    somuRow.textContent.includes("金子恵美（参・民主党・福島県選挙区）"),
+    `(${financeRow ? financeRow.textContent.trim() : "財務行なし"} / ` +
+    `${somuRow ? somuRow.textContent.trim() : "総務行なし"})`);
+  wLegacy.close();
 
   // 義家弘介を不出馬にすると参院議員として戻る（参院母数233）
   const w2 = load("http://localhost/", {
